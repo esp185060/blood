@@ -2348,6 +2348,38 @@ test "Opts phase enums and Option fields cover --start/--len, stdin, and --help/
     assert cmd_refused(["--help", "--jobs", "0"])
 }
 
+test "completion requests leave the public parser and embedding entry points on help" {
+    let raw = bcsv_raw_of_words(["--completions", "bash"])
+    let action = parse_raw(raw.view_of())?.action
+    match action {
+        .Help => (),
+        .Run(_) | .Version => assert false,
+    }
+    assert parse_words(["--completions=fish"])?.action is .Help
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, StreamOnly } {
+        assert run_raw(raw.view_of())? == 0u8
+        assert std.sys.Stdio.Capture.stdout_text()? == usage()
+    }
+    provide { std.sys.MemFs, std.sys.Stdio.Capture, StreamOnly } {
+        assert exec_raw(raw.view_of()) == 0u8
+        assert std.sys.Stdio.Capture.stdout_text()? == usage()
+    }
+}
+
+test "completions print the selected shell script and advertise CSV verbs" {
+    for (name, marker) in [("bash", "complete "), ("zsh", "#compdef"), ("fish", "complete ")] {
+        provide { std.sys.MemFs, std.sys.Stdio.Capture, StreamOnly } {
+            assert exec_words(["--completions", name.clone()]) == 0u8
+            let script = std.sys.Stdio.Capture.stdout_text()?
+            assert script.contains(marker)
+            assert script.contains("to-json")
+            assert script != usage()
+            assert std.sys.Stdio.Capture.stderr_text()? == ""
+        }
+    }
+    assert cmd_refused(["--completions", "unknown"])
+}
+
 test "derived CLI help lists every verb and flag, and CLI arity rejects missing/extra args" {
     let text = usage()
     assert text.contains("Commands:") && text.contains("Options:")
