@@ -4,6 +4,7 @@
 // `.Note` entries because fields are not top-level items.
 //
 // Other wire/behavioral changes without a single-symbol rewrite (for UPGRADE.md):
+// - bcsv: --completions prints a shell script. Handle bcsv.Action.Completion in exhaustive matches.
 // - CLI: `blood build --rt-prefix NAME` with any value other than `blood` is
 //   now rejected on WebAssembly targets (`--rt-prefix is not supported for
 //   WebAssembly target '<target>'`). Previously it was accepted on Wasm

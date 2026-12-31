@@ -114,10 +114,11 @@ priv fn Cmd.summary(c: Cmd) -> str {
     }
 }
 
-/// What a parsed command line asks `bcsv` to do: run a verb, print help, or print the version.
+/// What a parsed command line asks `bcsv` to do: run a verb or print help, the version, or a completion script.
 @derive(Copy, std.Eq)
 pub enum Action {
     Run { cmd: Cmd },
+    Completion { shell: cli.Shell },
     Help,
     Version,
 }
@@ -451,7 +452,8 @@ pub fn parse_raw(raw: [std.bytes.Bytes]) -> Opts fails { Fault } {
         std.Default.default()
     } else {
         let m: cli.Matches = try { cli.matches_bytes(parse_spec(), prep.opt_words.view_of())? } catch {
-            cli.Usage { message, code, .. } => {
+            cli.Usage { message, code, kind, .. } => {
+                if kind is .Completion { shell } && !prep.help { return opts_for(.Completion { shell }) }
                 if code == 0 { return opts_for(.Help) }
                 fail Fault.Usage { msg: message }
             },
@@ -1092,6 +1094,14 @@ priv fn run_file(move o: Opts, input_os: std.path.OsPath) -> u8 needs { std.sys.
 
 priv fn run_opts(move o: Opts) -> u8 needs { std.sys.Fs, std.sys.Stdio, FileJobs } fails { Fault, BadUtf8, csv.Error, std.sys.IoError, std.Malformed } {
     match o.action {
+        .Completion { shell } => {
+            let spec = parse_spec()
+            for cmd in ALL_CMDS {
+                let _ = cli.sub(mut spec, cli.ROOT_CMD, cmd.name(), cmd.summary())
+            }
+            std.sys.Stdio.write_out(cli.complete(spec, shell))?
+            0u8
+        },
         .Help => {
             std.sys.Stdio.write_out(usage())?
             0u8
