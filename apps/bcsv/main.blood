@@ -114,11 +114,10 @@ priv fn Cmd.summary(c: Cmd) -> str {
     }
 }
 
-/// What a parsed command line asks `bcsv` to do: run a verb or print help, the version, or a completion script.
+/// What a parsed command line asks `bcsv` to do: run a verb, print help, or print the version.
 @derive(Copy, std.Eq)
 pub enum Action {
     Run { cmd: Cmd },
-    Completion { shell: cli.Shell },
     Help,
     Version,
 }
@@ -436,6 +435,12 @@ priv fn prepare_raw_plain(raw: [std.bytes.Bytes]) -> PreparedRaw fails { Fault }
 }
 
 pub fn parse_raw(raw: [std.bytes.Bytes]) -> Opts fails { Fault } {
+    let completion: Option<cli.Shell> = .None
+    parse_options(raw, mut completion)?
+}
+
+// Only the standalone command needs the shell. Embedded callers still see Action.Help.
+priv fn parse_options(raw: [std.bytes.Bytes], mut completion: Option<cli.Shell>) -> Opts fails { Fault } {
     if raw.len == 1 && (std.bytes.eq(raw[0].view_of(), b"--version") || std.bytes.eq(raw[0].view_of(), b"-V")) {
         return opts_for(.Version)
     }
@@ -453,8 +458,10 @@ pub fn parse_raw(raw: [std.bytes.Bytes]) -> Opts fails { Fault } {
     } else {
         let m: cli.Matches = try { cli.matches_bytes(parse_spec(), prep.opt_words.view_of())? } catch {
             cli.Usage { message, code, kind, .. } => {
-                if kind is .Completion { shell } && !prep.help { return opts_for(.Completion { shell }) }
-                if code == 0 { return opts_for(.Help) }
+                if code == 0 {
+                    if !prep.help && kind is .Completion { shell } { completion = .Some(shell) }
+                    return opts_for(.Help)
+                }
                 fail Fault.Usage { msg: message }
             },
         }
@@ -1094,14 +1101,6 @@ priv fn run_file(move o: Opts, input_os: std.path.OsPath) -> u8 needs { std.sys.
 
 priv fn run_opts(move o: Opts) -> u8 needs { std.sys.Fs, std.sys.Stdio, FileJobs } fails { Fault, BadUtf8, csv.Error, std.sys.IoError, std.Malformed } {
     match o.action {
-        .Completion { shell } => {
-            let spec = parse_spec()
-            for cmd in ALL_CMDS {
-                let _ = cli.sub(mut spec, cli.ROOT_CMD, cmd.name(), cmd.summary())
-            }
-            std.sys.Stdio.write_out(cli.complete(spec, shell))?
-            0u8
-        },
         .Help => {
             std.sys.Stdio.write_out(usage())?
             0u8
@@ -1133,8 +1132,23 @@ pub fn run_raw(raw: [std.bytes.Bytes]) -> u8 needs { std.sys.Fs, std.sys.Stdio, 
 }
 
 pub fn exec_raw(raw: [std.bytes.Bytes]) -> u8 needs { std.sys.Fs, std.sys.Stdio, FileJobs } {
+    execute(raw, false)
+}
+
+priv fn execute(raw: [std.bytes.Bytes], standalone: bool) -> u8 needs { std.sys.Fs, std.sys.Stdio, FileJobs } {
     try {
-        run_raw(raw)?
+        if !standalone { return run_raw(raw)? }
+        let completion: Option<cli.Shell> = .None
+        let o = parse_options(raw, mut completion)?
+        if completion is .Some(shell) {
+            let spec = parse_spec()
+            for cmd in ALL_CMDS {
+                let _ = cli.sub(mut spec, cli.ROOT_CMD, cmd.name(), cmd.summary())
+            }
+            std.sys.Stdio.write_out(cli.complete(spec, shell))?
+            return 0u8
+        }
+        run_opts(move o)?
     } catch {
         Fault.Usage { msg } => {
             std.sys.Stdio.eprintln("bcsv: $msg")
@@ -1177,15 +1191,20 @@ pub fn exec_raw(raw: [std.bytes.Bytes]) -> u8 needs { std.sys.Fs, std.sys.Stdio,
     }
 }
 
+priv fn exec_cli(raw: [std.bytes.Bytes]) -> u8 needs { std.sys.Fs, std.sys.Stdio, FileJobs } {
+    if !has_flag_arg(raw) { return exec_raw(raw) }
+    execute(raw, true)
+}
+
 priv fn exec_words(words: std.Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio, FileJobs } {
     let raw: std.Vec<std.bytes.Bytes> = bcsv_raw_of_words(words.view_of())
-    exec_raw(raw.view_of())
+    exec_cli(raw.view_of())
 }
 
 pub fn main() -> u8 {
     provide { std.sys.SystemFs, std.sys.SystemEnv, std.sys.SystemStdio, std.sys.SystemProcess, std.tasks.Tasks = std.tasks.PoolTasks, std.os.Libc, SystemJobs } {
         std.sys.Process.ignore_sigpipe()
         let raw: std.Vec<std.bytes.Bytes> = std.os.args_bytes()
-        exec_raw(raw.view_of())
+        exec_cli(raw.view_of())
     }
 }
