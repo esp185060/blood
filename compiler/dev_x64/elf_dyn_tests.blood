@@ -684,6 +684,7 @@ test "publish_dynamic_digest executes pointer-bearing RELRO consts, veneers, lib
 
         let so_dir = "$root/l1"
         std.sys.Fs.make_dir_all(so_dir)?
+        test_chmod(so_dir, 493u32)? // 0755 even under umask 077 for the non-private source case.
         let needed = layer1_so_name(elf_test_hash(99u64))
         let so_path = "$so_dir/$needed"
         let c_path = "$root/stub.c"
