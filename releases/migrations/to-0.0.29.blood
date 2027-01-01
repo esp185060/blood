@@ -132,6 +132,8 @@
 //   edge). Every locked parent forwarding `allow_ffi: true` must now hold
 //   `allow_ffi: true` itself or be the penultimate hop of a matching same-scope
 //   root `Grant` (matching `caps` forwarding).
+// - `ui.terminal.LocalSession.wait_readable` now requires `pty.Io` (both `pty.PtySys`
+//   and `std.os.Libc`). Use the same providers as for spawning and polling.
 // - `std.hot` ABI: `blood.hot_state_abi` bumps from `v14` to `v15` and
 //   `blood.hot_box_tag` from `v2` to `v3` for the per-table keyed handle
 //   permutation (`HOT_TABLE_TAG` `HOTSLOT2`, header key words `[16]`/`[24]`).
