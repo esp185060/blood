@@ -123,7 +123,7 @@ fn dg_peer_fd(fd: std.os.Fd, expected5: u64) -> bool needs { std.sys.Net } {
                 at = 0
             }
             let chunk = std.bytes.Bytes.new()
-            let n: u64 = try { std.sys.Net.recv_upto(fd, mut chunk, 65536)? } catch { _ => 0u64 }
+            let n: u64 = try { std.sys.Net.recv_upto(fd, mut chunk, 65536)? } catch { std.sys.IoError { .. } => 0u64 }
             if n == 0 {
                 done = true
             } else {
@@ -140,12 +140,14 @@ fn dg_peer_fd(fd: std.os.Fd, expected5: u64) -> bool needs { std.sys.Net } {
             && scan.stream5_data == expected5
             && scan.stream5_reset_any == 0
             && scan.secret_hits == 0
-    } catch { _ => false }
+    } catch {
+        http.H2Error { .. } | Status { .. } | std.sys.IoError { .. } => false,
+    }
     ok
 }
 
 fn dg_peer_serve(listener: std.os.Fd, expected5: u64) -> bool needs { std.sys.Net } {
-    let accepted: Option<std.os.Fd> = try { .Some(std.sys.Net.accept(listener)?) } catch { _ => .None }
+    let accepted: Option<std.os.Fd> = try { .Some(std.sys.Net.accept(listener)?) } catch { std.sys.IoError { .. } => .None }
     match accepted {
         .None => false,
         .Some { value: fd } => {
@@ -221,12 +223,12 @@ fn dg_expire_body(mut ch: Channel, large: bool) -> ()
 
 fn dg_expire_client(port: u16, large: bool) -> bool
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, http.HostLookup, std.sys.Clock.TestControl, tls.Tls } {
-    let ch_opt: Option<Channel> = try { .Some(dg_channel(port)?) } catch { _ => .None }
+    let ch_opt: Option<Channel> = try { .Some(dg_channel(port)?) } catch { Status { .. } => .None }
     let .Some(ch) = ch_opt else { return false }
     let ok: bool = try {
         dg_expire_body(mut ch, large)?
         true
-    } catch { _ => false }
+    } catch { Status { .. } => false }
     Channel.close(move ch)
     ok
 }

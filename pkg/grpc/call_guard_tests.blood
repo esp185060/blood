@@ -439,7 +439,14 @@ fn cg_fallback_server(listener: std.os.Fd) -> bool
             }
         }
         handled == 2
-    } catch { _ => false }
+    } catch {
+        http.H2Error { .. }
+        | http.FetchError.BadUrl { .. } | http.FetchError.Insecure { .. } | http.FetchError.BadRedirect { .. }
+        | http.FetchError.NoAddress { .. } | http.FetchError.BadAddress { .. } | http.FetchError.PrivateAddress { .. }
+        | http.FetchError.Timeout { .. } | http.FetchError.Cancelled { .. } | http.FetchError.Network { .. }
+        | http.FetchError.Tls { .. } | http.FetchError.Reply { .. } | http.FetchError.TooLarge { .. }
+        | http.FetchError.Short { .. } => false,
+    }
     http.H2Socket.close(move sock)
     ok
 }
@@ -571,16 +578,18 @@ fn cg_early_server_fd(fd: std.os.Fd) -> bool needs { std.sys.Net } {
                 input.clear()
                 at = 0
             }
-            let n: u64 = try { std.sys.Net.recv_upto(fd, mut input, 65536)? } catch { _ => 0u64 }
+            let n: u64 = try { std.sys.Net.recv_upto(fd, mut input, 65536)? } catch { std.sys.IoError { .. } => 0u64 }
             if n == 0 { break }
         }
         reset_ok && no_data_3 && saw_headers_5 && responded_5 && done
-    } catch { _ => false }
+    } catch {
+        http.H2Error { .. } | std.sys.IoError { .. } => false,
+    }
     ok
 }
 
 fn cg_early_server(listener: std.os.Fd) -> bool needs { std.sys.Net } {
-    let accepted: Option<std.os.Fd> = try { .Some(std.sys.Net.accept(listener)?) } catch { _ => .None }
+    let accepted: Option<std.os.Fd> = try { .Some(std.sys.Net.accept(listener)?) } catch { std.sys.IoError { .. } => .None }
     match accepted {
         .None => false,
         .Some { value: fd } => {
@@ -698,7 +707,7 @@ test "call guard never sends framed data on deadline cleanup and sends cancel co
         let peer = std.sys.Net.accept(listener)?
         let input = std.bytes.Bytes.new()
         loop {
-            let n: u64 = try { std.sys.Net.recv_upto(peer, mut input, 65536)? } catch { _ => 0u64 }
+            let n: u64 = try { std.sys.Net.recv_upto(peer, mut input, 65536)? } catch { std.sys.IoError { .. } => 0u64 }
             if n == 0 { break }
         }
         std.sys.Net.close(move peer) ?? ()
@@ -737,7 +746,7 @@ test "call guard preserves explicit Cancelled after deadline passes" {
         let ok: bool = try {
             cg_cancelled_body(mut ch)?
             true
-        } catch { _ => false }
+        } catch { Status { .. } => false }
         Channel.close(move ch)
         assert ok
     }

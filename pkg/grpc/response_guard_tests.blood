@@ -100,21 +100,18 @@ fn rg_h2_value(fields: Vec<http.H2Field>, name: str) -> Option<str> {
 
 fn rg_fallback_server(listener: std.os.Fd) -> bool
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } {
-    let accepted: Option<std.os.Fd> = try { .Some(std.sys.Net.accept(listener)?) } catch { _ => .None }
+    let accepted: Option<std.os.Fd> = try { .Some(std.sys.Net.accept(listener)?) } catch { std.sys.IoError { .. } => .None }
     match accepted {
         .None => false,
         .Some { value: peer } => {
-            let sock: http.H2Socket = try {
-                http.H2Socket.accept(move peer, http.H2Config.streaming())?
-            } catch { _ => return false }
+            let .Ok(sock) = try http.H2Socket.accept(move peer, http.H2Config.streaming()) else { return false }
             let ok: bool = try {
                 let started: u64 = std.sys.Clock.now()
                 let handled: u64 = 0
                 let closed: bool = false
                 while !closed && std.sys.Clock.now() - started < 10_000_000_000 {
                     let until: u64 = std.sys.Clock.now() + 200_000_000
-                    let polled: Option<http.H2Poll> = try { .Some(sock.poll_stream(until)?) } catch { _ => .None }
-                    let .Some(step) = polled else { closed = true; continue }
+                    let step = sock.poll_stream(until)?
                     match step {
                         http.H2Poll.Event(ev) => match ev {
                             http.H2StreamEvent.Headers { stream, headers, .. } => {
@@ -182,7 +179,14 @@ fn rg_fallback_server(listener: std.os.Fd) -> bool
                     }
                 }
                 handled == 4
-            } catch { _ => false }
+            } catch {
+                http.H2Error { .. } | Status { .. }
+                | http.FetchError.BadUrl { .. } | http.FetchError.Insecure { .. } | http.FetchError.BadRedirect { .. }
+                | http.FetchError.NoAddress { .. } | http.FetchError.BadAddress { .. } | http.FetchError.PrivateAddress { .. }
+                | http.FetchError.Timeout { .. } | http.FetchError.Cancelled { .. } | http.FetchError.Network { .. }
+                | http.FetchError.Tls { .. } | http.FetchError.Reply { .. } | http.FetchError.TooLarge { .. }
+                | http.FetchError.Short { .. } => false,
+            }
             http.H2Socket.close(move sock)
             ok
         },
@@ -234,12 +238,12 @@ fn rg_body(mut ch: Channel) -> ()
 
 fn rg_client(port: u16) -> bool
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, http.HostLookup, tls.Tls } {
-    let ch_opt: Option<Channel> = try { .Some(rg_channel(port)?) } catch { _ => .None }
+    let ch_opt: Option<Channel> = try { .Some(rg_channel(port)?) } catch { Status { .. } => .None }
     let .Some(ch) = ch_opt else { return false }
     let ok: bool = try {
         rg_body(mut ch)?
         true
-    } catch { _ => false }
+    } catch { Status { .. } => false }
     Channel.close(move ch)
     ok
 }
