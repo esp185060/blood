@@ -12,6 +12,11 @@
 /// which only std and the compiler may name.
 namespace std.rt;
 
+/// Whether POSIX startup had to replace descriptor 1. False for embedded runtimes.
+pub fn stdout_was_reserved() -> bool {
+    std.rt.atomic_load_at<u32>(root_at(ROOT_STDOUT_RESERVED), std.sync.Ordering.Acquire) != 0u32
+}
+
 /// The C `write` call the runtime's diagnostics make on POSIX. `shareable`: `write(2)` is
 /// MT-Safe, so `dbg` works inside a `fork` or `par_map` worker. `std.rt` is the only namespace
 /// that may name it, and [[blood_rt_diag_write]] provides it itself, so a call site adds no

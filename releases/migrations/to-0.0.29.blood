@@ -112,6 +112,8 @@
 //   below) now take `move fd: std.os.Fd` instead of `fd_raw_or_token: u64` and
 //   return `Result<TlsOpened, TlsConnectError>` / `Result<TlsStream,
 //   TlsConnectError>` so the caller regains `fd` on error without `fails`.
+// - `bwc` on POSIX now exits 1 if stdout was closed on entry. To discard
+//   output successfully, redirect it to /dev/null. Rebuild the compiler first.
 // - `std.os.send_vectored2` and `std.sys.Net.Live.send_vectored2` on macOS now
 //   use `send`/`sendmsg` instead of `writev`, failing with `ENOTSOCK` on
 //   non-socket descriptors.
