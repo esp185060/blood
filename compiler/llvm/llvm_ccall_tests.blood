@@ -107,7 +107,7 @@ test "an @indirect C call goes through its u64 first argument, traps on 0, decla
         let cc = ir_judge_cc(); assert cc != ""
         let dir = std.os.temp_dir("/tmp", "blood-ffi-indirect")?
         shard_test_write("$dir/ind.ll", ir)?
-        let h = "#include <stdint.h>\n#include <dlfcn.h>\n#include <unistd.h>\n#include <sys/wait.h>\n"
+        let h = "#define _GNU_SOURCE\n#include <stdint.h>\n#include <dlfcn.h>\n#include <unistd.h>\n#include <sys/wait.h>\n"
         h.push("void __blood_trap_assertion_failed(const void *s) { (void)s; _exit(42); }\n")
         h.push("extern int64_t blood_probe_indirect(uint64_t fp, int64_t a, int64_t b);\n")
         h.push("int64_t mix(int64_t a, int64_t b) { return a * 1000 + b; }\n")
