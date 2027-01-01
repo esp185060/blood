@@ -1295,7 +1295,7 @@ priv fn run_wayland_probe(probe: str) -> bool needs { std.sys.Fs, std.sys.Env, s
     let body: str = "${probe}\n"
     if !probe.contains("uint32_t ui_gpu_max_dim(") { body.push("uint32_t ui_gpu_max_dim(const UiGpu *) { return UI_MAX_IMAGE_DIM; }\n") }
     if !probe.contains("void ui_gpu_resize_px(") {
-        body.push("void ui_gpu_resize_px(UiGpu *g, uint32_t w, uint32_t h, uint32_t, uint32_t, float sc) { ui_gpu_resize(g, w, h, sc); }\n")
+        body.push("void ui_gpu_resize_px(UiGpu *gpu, uint32_t width_pt, uint32_t height_pt, uint32_t, uint32_t, float scale_pt) { ui_gpu_resize(gpu, width_pt, height_pt, scale_pt); }\n")
     }
     let cf: Vec<str> = ["-Wall", "-Wextra", "-Wshadow", "-Werror", "-pthread", "-I.", "-ffunction-sections", "-fdata-sections"]
     for f in cflags { cf.push(f.clone()) }
@@ -3283,7 +3283,11 @@ int main(int argc, char **argv) {
 
     static const Fx named_ix[] = {
         { "fx_ni.ttf", "VarMono", "VarMono-BoldInst", "bold", "italic", "en",
-          ED("namedinstance", "bool", "true") ED("index", "int", "65536") },
+          // Older Fontconfig rejects unknown scan properties. Always exercise the instance index.
+#ifdef FC_NAMED_INSTANCE
+          ED(FC_NAMED_INSTANCE, "bool", "true")
+#endif
+          ED("index", "int", "65536") },
     };
     if (!install_fx(seed, dir, named_ix, 1u, NULL)) return 44;
     if (!expect_reg(t, 23u, "VarMono-BoldInst", 0u, "fx_ni.ttf") ||
@@ -7490,10 +7494,10 @@ int main(void) {
     // Shift=1, Ctrl=4, Alt=8, Super=64, Mod5/AltGr=128; evdev codes (XKB - 8).
     enum { K1 = 2, K2 = 3, K6 = 7, K8 = 9, KEQL = 13, KTAB = 15, KLBR = 26, KRBR = 27,
            KK = 37, KAPO = 40, KTLDE = 41, KSPCE = 57, KKP1 = 79 };
-    static const struct { const char *opt; uint16_t mods; } toggles[] = {
-        { "grp:ctrl_space_toggle", 4u | 1u },
-        { "grp:win_space_toggle", 64u | 1u },
-        { "grp:alt_space_toggle", 4u | 8u | 1u },
+    static const struct { const char *type; uint16_t mods; } toggles[] = {
+        { "PC_CONTROL_LEVEL2", 4u | 1u },
+        { "PC_SUPER_LEVEL2", 64u | 1u },
+        { "PC_ALT_LEVEL2", 4u | 8u | 1u },
     };
     for (int m = 0; m < 2; m++) {
         bool x11 = m == 1;
@@ -7524,7 +7528,22 @@ int main(void) {
         set_layout("us,de", NULL, NULL);
         check_state(x11, KRBR, 4u | 1u, 0u, 1u, false, EV_KEY, MOD_PRIMARY | MOD_SHIFT, '+');
         for (size_t i = 0; i < sizeof(toggles) / sizeof(toggles[0]); i++) {
-            set_layout("us,ru", NULL, toggles[i].opt);
+            // xkeyboard-config versions differ in the available grp:*_space_toggle options.
+            // Spell out both levels so the test always exercises a non-Shift group switch.
+            char keymap[1024];
+            int len = snprintf(keymap, sizeof(keymap),
+                "xkb_keymap { xkb_keycodes { include \"evdev\" };"
+                " xkb_types { include \"complete\" }; xkb_compat { include \"complete\" };"
+                " xkb_symbols { include \"pc+us+ru:2\""
+                " replace key <SPCE> { type=\"%s\", symbols[Group1]=[ space, ISO_Next_Group ],"
+                " symbols[Group2]=[ space, ISO_Next_Group ] }; }; };", toggles[i].type);
+            assert(len > 0 && (size_t)len < sizeof(keymap));
+            struct xkb_keymap *map = xkb_keymap_new_from_string(
+                s.xkb_ctx, keymap, XKB_KEYMAP_FORMAT_TEXT_V1, XKB_KEYMAP_COMPILE_NO_FLAGS);
+            assert(map);
+            struct xkb_state *st = xkb_state_new(map);
+            assert(st);
+            x11_install_xkb_map(&s, map, st);
             check(x11, KSPCE, toggles[i].mods, false, 0u, 0u, 0);
             check_state(x11, KSPCE, toggles[i].mods, 0u, 1u, false, 0u, 0u, 0);
         }
