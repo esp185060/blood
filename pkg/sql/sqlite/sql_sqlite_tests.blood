@@ -2646,7 +2646,7 @@ priv fn run_concurrent_meta_wait_after_commit() -> (i64, i64) needs { sql.Db, Sq
             (rid, ch)
         }
 
-        started.wait()
+        started.wait_uninterruptible()
         let _ = try std.tasks.sleep(std.time.millis(20i64))
         let blocked_before_commit = std.sync.Atomic.load(finished, std.sync.Ordering.Acquire) == 0u8
         let commit_res = try sql.Db.commit(tid)

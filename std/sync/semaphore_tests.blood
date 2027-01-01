@@ -31,7 +31,7 @@ priv fn sem_t_needs_helper(s: Semaphore) -> u64 needs { SemTGate } {
 
 priv fn sem_t_shared_acquire_release(sh: Shared<Semaphore>, n: u64, count: Atomic<u64>) {
     sh.with(|s: Semaphore| {
-        s.acquire(n);
+        sem_t_expect_acquire(s, n);
         let _ = count.fetch_add(1u64, Ordering.AcqRel);
         s.release(n);
     });
@@ -102,7 +102,7 @@ test "Semaphore: basics, weighted permits, n=0, u64.MAX, zero heap allocs, and S
 
     // n == 0 succeeds immediately even when empty and with zero or negative timeout.
     assert s.try_acquire(0u64);
-    s.acquire(0u64);
+    sem_t_expect_acquire(s, 0u64);
     assert s.acquire_timeout(0u64, std.time.millis(0));
     assert s.acquire_timeout(0u64, std.time.millis(-50));
     assert !s.acquire_timeout(1u64, std.time.millis(0));
@@ -231,12 +231,12 @@ test "Semaphore: weighted waiter does not strand unit waiter and batch release w
         scope {
             let big = fork {
                 let _ = ready.fetch_add(1u32, Ordering.AcqRel);
-                s.acquire(5u64);
+                sem_t_expect_acquire(s, 5u64);
                 big_done.store(1u32, Ordering.Release);
             };
             let small = fork {
                 let _ = ready.fetch_add(1u32, Ordering.AcqRel);
-                s.acquire(1u64);
+                sem_t_expect_acquire(s, 1u64);
                 unit_done.notify_all();
             };
             sem_t_wait_until_ge(ready, 2u32);
@@ -261,11 +261,11 @@ test "Semaphore: weighted waiter does not strand unit waiter and batch release w
             scope {
                 let small = fork {
                     small_ready.store(1u32, Ordering.Release);
-                    rs.acquire(1u64);
+                    sem_t_expect_acquire(rs, 1u64);
                     small_done.notify_all();
                 };
                 sem_t_wait_until_ge(small_ready, 1u32);
-                let big = fork { rs.acquire(5u64); };
+                let big = fork { sem_t_expect_acquire(rs, 5u64); };
                 rs.release(1u64);
                 assert small_done.wait_timeout(2_000_000_000u64);
                 rs.release(5u64);
@@ -282,12 +282,12 @@ test "Semaphore: weighted waiter does not strand unit waiter and batch release w
     let woke = Atomic.new<u32>(0u32);
     provide { std.tasks.Tasks = std.tasks.PoolTasks } {
         scope {
-            let a = fork { batch.acquire(1u64); let _ = woke.fetch_add(1u32, Ordering.AcqRel); };
-            let b = fork { batch.acquire(1u64); let _ = woke.fetch_add(1u32, Ordering.AcqRel); };
-            let c = fork { batch.acquire(1u64); let _ = woke.fetch_add(1u32, Ordering.AcqRel); };
-            let d = fork { batch.acquire(1u64); let _ = woke.fetch_add(1u32, Ordering.AcqRel); };
-            let e = fork { batch.acquire(1u64); let _ = woke.fetch_add(1u32, Ordering.AcqRel); };
-            let f = fork { batch.acquire(1u64); let _ = woke.fetch_add(1u32, Ordering.AcqRel); };
+            let a = fork { sem_t_expect_acquire(batch, 1u64); let _ = woke.fetch_add(1u32, Ordering.AcqRel); };
+            let b = fork { sem_t_expect_acquire(batch, 1u64); let _ = woke.fetch_add(1u32, Ordering.AcqRel); };
+            let c = fork { sem_t_expect_acquire(batch, 1u64); let _ = woke.fetch_add(1u32, Ordering.AcqRel); };
+            let d = fork { sem_t_expect_acquire(batch, 1u64); let _ = woke.fetch_add(1u32, Ordering.AcqRel); };
+            let e = fork { sem_t_expect_acquire(batch, 1u64); let _ = woke.fetch_add(1u32, Ordering.AcqRel); };
+            let f = fork { sem_t_expect_acquire(batch, 1u64); let _ = woke.fetch_add(1u32, Ordering.AcqRel); };
             sem_t_sleep_ms(10u64);
             batch.release(6u64);
             let _ = std.tasks.Task.join(move a);
@@ -306,7 +306,7 @@ priv fn sem_t_stress_worker(s: Semaphore, in_flight: Atomic<u64>, violation: Ato
         if (i & 3u64) == 0u64 {
             while !s.acquire_timeout(weight, std.time.millis(5)) {}
         } else {
-            s.acquire(weight);
+            sem_t_expect_acquire(s, weight);
         }
         let now: u64 = in_flight.fetch_add(weight, Ordering.AcqRel) + weight;
         if now > cap { violation.store(1u32, Ordering.Release); }
@@ -414,7 +414,7 @@ test "Semaphore: VM fibers wake promptly on weighted release and honor virtual t
                 std.tasks.fiber_yield();
                 su.release(2u64);
             };
-            su.acquire(2u64);
+            sem_t_expect_acquire(su, 2u64);
             let _ = std.tasks.Task.join(move w);
         }
         assert su.available_permits() == 0u64;
@@ -465,7 +465,7 @@ test "Semaphore: VM fibers arm a single timer for long timeouts and zero timers 
                 std.tasks.fiber_sleep(3_600_000_000_000u64);
                 su.release(4u64);
             };
-            su.acquire(4u64);
+            sem_t_expect_acquire(su, 4u64);
             assert std.tasks.fiber_now() - t_u >= 3_600_000_000_000u64;
             let _ = std.tasks.Task.join(move rel);
         }
@@ -582,7 +582,7 @@ priv fn sem_t_poisoned_peer_body(s: Semaphore, timed: bool, saved_head: u64) -> 
                 if timed {
                     let _ = s.acquire_timeout(1u64, std.time.seconds(10));
                 } else {
-                    s.acquire(1u64);
+                    sem_t_expect_acquire(s, 1u64);
                 }
             };
             sem_t_sleep_ms(30u64);
@@ -607,7 +607,7 @@ priv fn sem_t_poison_aba_child() {
     sem_park_once(atomic_addr_of(s.seq), expected, false);
     let dt: u64 = std.rt.monotonic_ns() - t0;
     assert dt >= 25_000_000u64 && dt < 2_000_000_000u64;
-    s.acquire(5u64);
+    sem_t_expect_acquire(s, 5u64);
 }
 
 priv fn sem_t_poisoned_peer_child(timed: bool, use_try_with: bool) {
@@ -632,7 +632,7 @@ priv fn sem_t_poisoned_op_child(op: u64) {
     if op == 0u64 { let _ = s.available_permits(); }
     else if op == 1u64 { let _ = s.try_acquire(1u64); }
     else if op == 2u64 { let _ = s.try_acquire(0u64); }
-    else if op == 3u64 { s.acquire(0u64); }
+    else if op == 3u64 { sem_t_expect_acquire(s, 0u64); }
     else if op == 4u64 { let _ = s.acquire_timeout(0u64, std.time.millis(1)); }
     else if op == 5u64 { s.release(1u64); }
     else if op == 6u64 { s.release(0u64); }
@@ -654,7 +654,7 @@ test "Semaphore: seq wraps via fetch_add and native park slice bounds simulated 
     s.seq.store(0xFFFF_FFFFu32, Ordering.Release);
     provide { std.tasks.Tasks = std.tasks.PoolTasks } {
         scope {
-            let w = fork { s.acquire(1u64); };
+            let w = fork { sem_t_expect_acquire(s, 1u64); };
             for _ in 0u64..1000u64 {
                 if s.waiters.load(Ordering.Acquire) >= 1u64 { break }
                 sem_t_sleep_ms(1u64);
@@ -694,7 +694,7 @@ test "Semaphore: with_permit and try_with_permit link unwind nodes LIFO and clea
     assert std.rt.tls_get(TLS_HELD_MUTEX) == saved_head;
     s.release(1u64);
     assert std.rt.tls_get(TLS_HELD_MUTEX) == saved_head;
-    s.acquire(1u64);
+    sem_t_expect_acquire(s, 1u64);
     assert std.rt.tls_get(TLS_HELD_MUTEX) == saved_head;
     s.release(1u64);
     assert std.rt.tls_get(TLS_HELD_MUTEX) == saved_head;
@@ -757,29 +757,42 @@ test "Semaphore: unwind repair wakes parked waiters and poisons all subsequent o
     }
 }
 
-// ---- skipped repros: a blocked `acquire` ignores cancellation ----
 
-@skip("known concurrency gap: Semaphore.acquire ignores with_timeout cancellation")
-@tag("known-bug", "concurrency-repro")
+// Never enter the critical section if acquisition did not complete.
+priv fn sem_t_expect_acquire(s: Semaphore, n: u64) {
+    try { s.acquire(n)? } catch { std.tasks.Cancelled {} => { assert false } }
+}
+
+// ---- cancellation of blocked waits ----
+
+@tag("concurrency-repro")
 @timeout(ms: 2000)
 test "repro: with_timeout cancels a blocked Semaphore.acquire without hanging" {
     if !std.rt.fibers_active() && std.rt.pool_width() < 2u64 { return }
     let sem = Semaphore.new(0u64);
+    let stopped = Atomic.new<u32>(0u32);
     let timed_out: bool = provide { std.tasks.Tasks = std.tasks.PoolTasks } {
         try {
-            with_timeout(std.time.millis(50)) { sem.acquire(1u64); }
+            with_timeout(std.time.millis(50)) {
+                try {
+                    sem.acquire(1u64)?;
+                    assert false;
+                } catch { std.tasks.Cancelled {} => stopped.store(1u32, Ordering.Release) }
+            }
             false
         } catch { std.tasks.Timeout {} => true }
     };
+    assert sem.waiters.load(Ordering.SeqCst) == 0u64;
+    assert stopped.load(Ordering.Acquire) == 1u32;
     assert timed_out && sem.available_permits() == 0u64;
 }
 
-@skip("known concurrency gap: Semaphore.acquire ignores scope cancellation")
-@tag("known-bug", "concurrency-repro")
+@tag("concurrency-repro")
 @timeout(ms: 2000)
 test "repro: scope cancellation wakes a forked Semaphore.acquire" {
     if !std.rt.fibers_active() && std.rt.pool_width() < 2u64 { return }
     let sem = Semaphore.new(0u64);
+    let stopped = Atomic.new<u32>(0u32);
     let ready = WaitFlag.new();
     defer ready.close();
     provide { std.tasks.Tasks = std.tasks.PoolTasks } {
@@ -787,15 +800,19 @@ test "repro: scope cancellation wakes a forked Semaphore.acquire" {
             let tok = std.tasks.scope_token();
             let t = fork {
                 ready.notify_all();
-                sem.acquire(1u64);
+                try {
+                    sem.acquire(1u64)?;
+                    assert false;
+                } catch { std.tasks.Cancelled {} => stopped.store(1u32, Ordering.Release) }
             };
-            let _ = ready.wait_timeout(1_000_000_000u64);
+            assert ready.wait_timeout(1_000_000_000u64);
             sem_t_sleep_ms(10u64);
             tok.cancel();
-            // Today the waiter stays parked and this join never returns.
             let _ = std.tasks.Task.join(move t);
         }
     }
+    assert sem.waiters.load(Ordering.SeqCst) == 0u64;
+    assert stopped.load(Ordering.Acquire) == 1u32;
     assert sem.available_permits() == 0u64;
 }
 

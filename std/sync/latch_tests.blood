@@ -30,7 +30,7 @@ test "Latch: count=0, saturation past 0, zero heap allocs, Portable+Shareable, a
 
     assert z.count() == 0u64;
     assert z.try_wait();
-    z.wait();
+    latch_t_expect_wait(z);
     assert z.wait_timeout(std.time.millis(0));
     assert z.wait_timeout(std.time.millis(-10));
     z.count_down();
@@ -110,9 +110,9 @@ test "Latch: wakes all concurrent waiters and supports Shared<Latch> across Pool
 
     provide { std.tasks.Tasks = std.tasks.PoolTasks } {
         scope {
-            let w0 = fork { go.wait(); let _ = woke.fetch_add(1u32, Ordering.AcqRel); };
-            let w1 = fork { go.wait(); let _ = woke.fetch_add(1u32, Ordering.AcqRel); };
-            let w2 = fork { go.wait(); let _ = woke.fetch_add(1u32, Ordering.AcqRel); };
+            let w0 = fork { latch_t_expect_wait(go); let _ = woke.fetch_add(1u32, Ordering.AcqRel); };
+            let w1 = fork { latch_t_expect_wait(go); let _ = woke.fetch_add(1u32, Ordering.AcqRel); };
+            let w2 = fork { latch_t_expect_wait(go); let _ = woke.fetch_add(1u32, Ordering.AcqRel); };
             let w3 = fork { if go.wait_timeout(std.time.seconds(2)) { let _ = woke.fetch_add(1u32, Ordering.AcqRel); } };
             let s0 = fork { latch_t_shared_count_down(sh); };
             let s1 = fork { latch_t_shared_count_down(sh); };
@@ -130,7 +130,7 @@ test "Latch: wakes all concurrent waiters and supports Shared<Latch> across Pool
         }
     }
     assert woke.load(Ordering.Acquire) == 4u32;
-    assert sh.with(|l: Latch| -> bool { l.wait(); l.try_wait() });
+    assert sh.with(|l: Latch| -> bool { latch_t_expect_wait(l); l.try_wait() });
     Shared.release<Latch>(move sh);
 }
 
@@ -234,7 +234,7 @@ priv fn latch_t_interrupted_pub_child(timed: bool, flag_set: bool) {
                 if timed {
                     let _ = l.wait_timeout(std.time.seconds(10));
                 } else {
-                    l.wait();
+                    latch_t_expect_wait(l);
                 }
             };
             latch_t_sleep_ms(20u64);
@@ -268,7 +268,7 @@ priv fn latch_t_poisoned_op_child(op: u64) {
     else if op == 1u64 { let _ = l.try_wait(); }
     else if op == 2u64 { l.count_down(); }
     else if op == 3u64 { l.count_down_by(0u64); }
-    else if op == 4u64 { l.wait(); }
+    else if op == 4u64 { latch_t_expect_wait(l); }
     else { let _ = l.wait_timeout(std.time.millis(0)); }
 }
 
@@ -287,7 +287,7 @@ test "Latch: interrupted count_down unwind repair wakes parked waiters and poiso
         assert std.rt.tls_get(TLS_HELD_MUTEX) == saved_head;
         l.count_down();
         assert std.rt.tls_get(TLS_HELD_MUTEX) == saved_head;
-        l.wait();
+        latch_t_expect_wait(l);
 
         // The unwind node names both wake words, `done.state` and `done.wake`.
         let node = mutex_unwind_blank();
@@ -313,29 +313,41 @@ test "Latch: interrupted count_down unwind repair wakes parked waiters and poiso
     }
 }
 
-// ---- skipped repros: a blocked `wait` ignores cancellation ----
 
-@skip("known concurrency gap: Latch.wait ignores with_timeout cancellation")
-@tag("known-bug", "concurrency-repro")
+// These callers must observe publication. Unexpected cancellation is a test failure.
+priv fn latch_t_expect_wait(l: Latch) {
+    try { l.wait()? } catch { std.tasks.Cancelled {} => { assert false } }
+}
+
+// ---- cancellation of blocked waits ----
+
+@tag("concurrency-repro")
 @timeout(ms: 2000)
 test "repro: with_timeout cancels a blocked Latch.wait without hanging" {
     if !std.rt.fibers_active() && std.rt.pool_width() < 2u64 { return }
     let l = Latch.new(1u64);
+    let stopped = Atomic.new<u32>(0u32);
     let timed_out: bool = provide { std.tasks.Tasks = std.tasks.PoolTasks } {
         try {
-            with_timeout(std.time.millis(50)) { l.wait(); }
+            with_timeout(std.time.millis(50)) {
+                try {
+                    l.wait()?;
+                    assert false;
+                } catch { std.tasks.Cancelled {} => stopped.store(1u32, Ordering.Release) }
+            }
             false
         } catch { std.tasks.Timeout {} => true }
     };
+    assert stopped.load(Ordering.Acquire) == 1u32;
     assert timed_out && l.count() == 1u64;
 }
 
-@skip("known concurrency gap: Latch.wait ignores scope cancellation")
-@tag("known-bug", "concurrency-repro")
+@tag("concurrency-repro")
 @timeout(ms: 2000)
 test "repro: scope cancellation wakes a forked Latch.wait" {
     if !std.rt.fibers_active() && std.rt.pool_width() < 2u64 { return }
     let l = Latch.new(1u64);
+    let stopped = Atomic.new<u32>(0u32);
     let ready = WaitFlag.new();
     defer ready.close();
     provide { std.tasks.Tasks = std.tasks.PoolTasks } {
@@ -343,14 +355,17 @@ test "repro: scope cancellation wakes a forked Latch.wait" {
             let tok = std.tasks.scope_token();
             let t = fork {
                 ready.notify_all();
-                l.wait();
+                try {
+                    l.wait()?;
+                    assert false;
+                } catch { std.tasks.Cancelled {} => stopped.store(1u32, Ordering.Release) }
             };
-            let _ = ready.wait_timeout(1_000_000_000u64);
+            assert ready.wait_timeout(1_000_000_000u64);
             latch_t_sleep_ms(10u64);
             tok.cancel();
-            // Today the waiter stays parked and this join never returns.
             let _ = std.tasks.Task.join(move t);
         }
     }
+    assert stopped.load(Ordering.Acquire) == 1u32;
     assert l.count() == 1u64;
 }

@@ -408,9 +408,9 @@ pub fn main() -> u64 {
     let _ = bar.wait()
     let lat = std.sync.Latch.new(1)
     lat.count_down()
-    lat.wait()
+    try { lat.wait()? } catch { std.tasks.Cancelled {} => { assert false } }
     let sem = std.sync.Semaphore.new(1)
-    sem.acquire(1)
+    try { sem.acquire(1)? } catch { std.tasks.Cancelled {} => { assert false } }
     sem.release(1)
     let _ = sem.with_permit(1) { 1u64 }
     let _ = sem.try_with_permit(1) { 1u64 }
