@@ -367,6 +367,12 @@ int main(void) {
         }
         assert(ups == INBOX_CAP - 1u && hids == 1u && !s.ev_hidden_pending);
 
+        // The last closed callback queued a null attach. Let the peer send its stale
+        // configure before disconnecting, otherwise the write can race teardown.
+        assert(wl_display_roundtrip(s.wl_dpy) >= 0);
+        assert(atomic_load(&p.destroyed) == 5u && !s.dead && !s.configured);
+        assert(drain_count(&s, &quits) == 0u && quits == 0u);
+
         // Late zwlr_layer_shell_v1 after wl_surf exists is ignored so an xdg panel keeps its role.
         WaylandRegistry late_reg = { .shell = &s };
         reg_global(&late_reg, s.wl_reg, 99u, zwlr_layer_shell_v1_interface.name, 4u);
