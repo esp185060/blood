@@ -749,6 +749,8 @@ test "blood run: single-file cache verification rejects symlinks, lax modes, and
                         32, 0, 0, 0, 255, 255, 255, 255,
                     ],
                 }
+                // The named ACL user must be mapped in the current user namespace.
+                std.bytes.store_u32_le_slice(mut acc_acl.bytes, 16u64, uid)
                 assert rt_linux_set_acl_xattr(ro_acl_dir, "system.posix_acl_access", mut acc_acl, 44u64)?
                 assert !rt_dir_has_acl(ro_acl_dir)?
                 assert blood.drive_core.is_cache_dir_usable(ro_acl_dir, [], .ReadWrite)
