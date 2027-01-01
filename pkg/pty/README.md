@@ -105,3 +105,10 @@ behind a structurally linear `Pty` handle.
   Job Object before `ClosePseudoConsole`, and closes the output pipe right before
   `ClosePseudoConsole`.
 - **Wasm:** unsupported; fails with `std.os.ENOSYS` (`IoKind.Other { code: std.os.ENOSYS }`).
+
+## Nonblocking terminals
+
+Use `Pty.spawn_nonblocking` for the event loop. Keep the same empty or previously
+returned scratch buffer across calls to `Pty.poll_read`. A missing count means
+pending and a zero count means EOF. `Pty.wait_readable` polls the POSIX master.
+The composite `pty.Io` expands to `pty.PtySys` and `std.os.Libc` at the caller.

@@ -58,7 +58,7 @@ priv fn dm_transport_can_poll_fd(transport: DmTransport) -> bool {
     }
 }
 
-priv fn dm_wait_local_readable(transport: view DmTransport, timeout_ms: i32) -> bool needs { std.os.Libc } {
+priv fn dm_wait_local_readable(transport: view DmTransport, timeout_ms: i32) -> bool needs { pty.Io } {
     match transport {
         .Local(local) => local.wait_readable(timeout_ms),
         .Static | .LocalDraining(_) | .Remote { .. } => false,
