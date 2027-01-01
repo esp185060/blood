@@ -852,3 +852,11 @@ test "dm_open_transport_in scrubs inherited agent env for --cmd panes" {
         }
     }
 }
+
+test "bterm rejects malformed OS arguments before interpreting options" {
+    let bad = dmt_str_bytes("--")
+    bad.push_byte(255u8)
+    let refused = try { let _ = dm_parse_raw_args([bad])?; false } catch { std.Malformed { .. } => true }
+    assert refused
+    assert dm_parse_raw_args([dmt_str_bytes("--help")])?.show_help
+}

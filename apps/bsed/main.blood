@@ -35,12 +35,16 @@ priv fn parse_count(v: [u8]) -> u64 fails { SedError } {
     for i in 0..v.len {
         let b: u8 = v[i]
         if b < '0' || b > '9' {
-            let shown: str = std.text.from_utf8_lossy(v)
+            let shown = try { std.bytes.to_str(v)? } catch {
+                std.Malformed { .. } => fail make_error("invalid line-length argument: invalid UTF-8 byte sequence"),
+            }
             fail make_error("invalid line-length argument: '$shown'")
         }
         let d: u64 = (b - '0').to_u64()
         if n > (std.u64.MAX - d) / 10u64 {
-            let shown: str = std.text.from_utf8_lossy(v)
+            let shown = try { std.bytes.to_str(v)? } catch {
+                std.Malformed { .. } => fail make_error("invalid line-length argument: invalid UTF-8 byte sequence"),
+            }
             fail make_error("line-length argument out of range: '$shown'")
         }
         n = n * 10u64 + d
@@ -101,7 +105,7 @@ priv fn parse_long_option(raw_args: Vec<std.bytes.Bytes>, mut cfg: CliConfig, i:
     } else if std.bytes.starts_with(v, b"--line-length=") {
         cfg.line_wrap = parse_count(v[14u64..v.len])?
     } else {
-        let shown: str = std.text.from_utf8_lossy(v)
+        let shown: str = bytes_to_str(v)?
         fail make_error("unrecognized option '$shown'")
     }
     next
@@ -164,6 +168,7 @@ priv fn parse_short_bundle(raw_args: Vec<std.bytes.Bytes>, mut cfg: CliConfig, i
             }
             break
         } else {
+            if flag >= 128u8 { let _ = bytes_to_str(v)? }
             let ch: str = par_byte_str(flag)
             fail make_error("invalid option -- '$ch'")
         }
