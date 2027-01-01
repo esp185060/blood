@@ -429,6 +429,7 @@ priv fn run_source(
     }
 }
 
+@derive(Copy)
 priv enum HelpWrite {
     BestEffort,
     Checked,
