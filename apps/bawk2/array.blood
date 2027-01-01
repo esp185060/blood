@@ -983,20 +983,6 @@ pub fn AwkArray.iter_next_idx(arr: AwkArray, mut cursor: u64, limit: u64, clear_
     .None
 }
 
-/// Clears `out` and copies the key bytes of live entry `entry_idx` into `out`.
-/// Leaves `out` empty if `entry_idx` is out of range, dead, or the empty key.
-pub fn AwkArray.copy_key_into(arr: AwkArray, entry_idx: u64, mut out: std.bytes.Bytes) {
-    out.clear()
-    if entry_idx >= arr.entry_count { return }
-    let p: u64 = entry_idx >> ARR_PAGE_SHIFT
-    let s: u64 = entry_idx & ARR_PAGE_MASK
-    if arr.tag_pages[p][s] == ARR_TAG_DEAD { return }
-    let ek: ArrKey = arr.key_pages[p][s]
-    if ek.key_len > 0u32 {
-        out.push_bytes(key_slice_at(arr.key_chunks, ek.chunk_id, ek.chunk_off, ek.key_len))
-    }
-}
-
 /// Copies the key bytes of live entry `entry_idx` directly into `pool` without an intermediate buffer.
 pub fn AwkArray.alloc_key_str(arr: AwkArray, entry_idx: u64, mut pool: StrPool) -> StrId fails { RuntimeError } {
     if entry_idx >= arr.entry_count { return STR_EMPTY }

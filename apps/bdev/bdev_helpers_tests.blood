@@ -1,0 +1,8 @@
+/// Test helpers for bdev. Loaded only with the test batch.
+namespace bdev;
+
+/// How much more a zip member may expand: the whole cap minus everything already expanded, so a
+/// member that declares no size (or lies small) can never inflate past the archive's budget.
+pub fn release_zip_inflate_cap(total_expanded: u64) -> u64 {
+    release_zip_inflate_cap_max(total_expanded, RELEASE_MAX_EXPANDED)
+}

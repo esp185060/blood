@@ -289,11 +289,6 @@ pub fn join_rel_bytes(parent: [u8], leaf: [u8], flavor: std.path.PathFlavor = st
     out.push_bytes(leaf); out
 }
 
-pub fn join_root_rel(root: [u8], rel: [u8], flavor: std.path.PathFlavor = std.path.host_flavor()) -> str {
-    let b: std.bytes.Bytes = join_rel_bytes(root, rel, flavor)
-    path_lossy(b.view_of())
-}
-
 @inline
 pub fn make_shown_prefix_bytes(root: [u8], prefix_mode: RootPrefix, flavor: std.path.PathFlavor = std.path.host_flavor()) -> std.bytes.Bytes {
     if (prefix_mode is .StripDot) && std.bytes.eq(root, b".") { return std.bytes.Bytes.new() }
@@ -593,12 +588,6 @@ pub fn glob_prefix_bytes_for(shown_prefix: [u8]) -> std.bytes.Bytes needs { std.
     }
     let cwd: str = if is_abs { current_cwd() ?? "" } else { "" }
     glob_prefix_bytes_with_cwd(shown_prefix, std.bytes.of_str(cwd), flavor)
-}
-
-priv fn make_glob_parent(glob_prefix: str, parent_rel: [u8]) -> str {
-    if glob_prefix.len == 0 { path_lossy(parent_rel) }
-    else if parent_rel.len == 0 { glob_prefix.clone() }
-    else { join_root_rel(glob_prefix, parent_rel, .Posix) }
 }
 
 /// Byte-exact glob parent joiner: operates in `[u8]` space without lossy `U+FFFD` conversion.
