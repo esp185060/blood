@@ -639,7 +639,7 @@ test "pkg_native_link selects platform-specific manifest sections across targets
                 false
             } catch {
                 WorkspaceFault.Malformed { at, .. } => at.contains("unrecognized target") && at.contains("supported:"),
-                _ => false,
+                other => fail other,
             }
             assert failed
         }

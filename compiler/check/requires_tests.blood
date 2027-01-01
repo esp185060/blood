@@ -170,7 +170,7 @@ test "checker requires still refuses a loop written inside a clause" {
 priv fn clause_refused_at(env: Env, s: State, id: u32) -> bool {
     try { requires_pure(env, s, StageMark { ops: 0, blocks: 0 }, .None)?; false } catch {
         blood.Unsupported { feature: .Construct { what: .Requires }, site, .. } => fx_site_is(site, id)
-        _ => false
+        blood.Unsupported { .. } => false
     }
 }
 

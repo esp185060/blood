@@ -31,7 +31,7 @@ priv fn dyn_refusal_word(src: str, items: u64) -> str {
         let _ = wf_source(src, order)?
         ""
     } catch {
-        blood.Unsupported { .. } => "",
+        blood.Unsupported { .. } => { assert false; return "" },
         blood.Rejected { diags } => if diags[0].args.len() > 0 && diags[0].args[0] is blood.DiagArg.Word { text } { text.clone() } else { "" }
     }
 }

@@ -34,7 +34,7 @@ test "an unclosed field default that passes stage_constant fails at the declarat
     }
     assert try { let _ = check(draft, empty)?; false } catch {
         blood.Unsupported { feature: blood.Feature.Construct { what: blood.Construct.FieldDefault }, site: blood.Site.Expr { id }, .. } => id == default_expr_id
-        _ => false
+        other => fail other
     }
 }
 
@@ -69,7 +69,7 @@ test "a field default that mutates a detached match binding is rejected, not rep
     let src = "namespace p;\n@derive(Copy) struct Pair { x: u64 }\nfn Pair.set(mut p: Pair, v: u64) { p.x = v }\n@derive(Copy) enum Data { Simple(Pair), Empty }\nfn get_data() -> Data { Data.Simple(Pair { x: 1 }) }\nstruct Holder { n: u64 = match get_data() { .Simple(p) => { p.set(42); p.x }, .Empty => 0 } }\n"
     assert try { let _ = seal_check_last(src)?; false } catch {
         blood.Rejected { diags } => diags.len() != 0 && diags[0].code is blood.Code.CannotMutateImmutableBorrow
-        _ => false
+        other => fail other
     }
 }
 

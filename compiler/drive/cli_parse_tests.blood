@@ -3431,12 +3431,12 @@ test "cli_parse: --read-only-store is accepted on the 11 store verbs and indepen
     assert scan_disables_toolchain_install(["--frozen", "check"])
     let pkg_err = try { let _ = pa(["--read-only-store", "pkg", "lock"])?; "" } catch {
         CliError.BadOperand { want, .. } => want
-        _ => ""
+        other => fail other
     }
     assert pkg_err == "--read-only-store cannot be used with `pkg` because it does not support a read-only store"
     let new_err = try { let _ = pa(["--frozen", "new", "."])?; "" } catch {
         CliError.BadOperand { want, .. } => want
-        _ => ""
+        other => fail other
     }
     assert new_err == "--frozen cannot be used with `new` because it does not support frozen mode"
 }

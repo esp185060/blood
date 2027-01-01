@@ -676,10 +676,10 @@ test "cli cache prune: parsing, --frozen guard, XDG/HOME roots, BLOOD_RT_NOCACHE
     assert p_default.cmd is Command.Cache { req: CacheRequest.Prune { max_gb: Option.None, dry_run: false } }
     let p_flags = parse_args(["cache", "prune", "--max-gb", "0", "--dry-run"], DRIVE_DEFAULT_DB, blood.diag.RenderFormat.Compact)?
     assert p_flags.cmd is Command.Cache { req: CacheRequest.Prune { max_gb: Option.Some(0u64), dry_run: true } }
-    let p_bad_sub = try { let _ = parse_args(["cache", "nope"], DRIVE_DEFAULT_DB, blood.diag.RenderFormat.Compact)?; false } catch { CliError.BadOperand { verb: "cache", .. } => true, _ => false }
-    let p_bad_gb = try { let _ = parse_args(["cache", "prune", "--max-gb", "abc"], DRIVE_DEFAULT_DB, blood.diag.RenderFormat.Compact)?; false } catch { CliError.BadOperand { verb: "cache", .. } => true, _ => false }
-    let p_plus_gb = try { let _ = parse_args(["cache", "prune", "--max-gb", "+5"], DRIVE_DEFAULT_DB, blood.diag.RenderFormat.Compact)?; false } catch { CliError.BadOperand { verb: "cache", .. } => true, _ => false }
-    let p_extra = try { let _ = parse_args(["cache", "prune", "extra"], DRIVE_DEFAULT_DB, blood.diag.RenderFormat.Compact)?; false } catch { CliError.ExtraOperand { verb: "cache", .. } => true, _ => false }
+    let p_bad_sub = try { let _ = parse_args(["cache", "nope"], DRIVE_DEFAULT_DB, blood.diag.RenderFormat.Compact)?; false } catch { CliError.BadOperand { verb: "cache", .. } => true, other => fail other }
+    let p_bad_gb = try { let _ = parse_args(["cache", "prune", "--max-gb", "abc"], DRIVE_DEFAULT_DB, blood.diag.RenderFormat.Compact)?; false } catch { CliError.BadOperand { verb: "cache", .. } => true, other => fail other }
+    let p_plus_gb = try { let _ = parse_args(["cache", "prune", "--max-gb", "+5"], DRIVE_DEFAULT_DB, blood.diag.RenderFormat.Compact)?; false } catch { CliError.BadOperand { verb: "cache", .. } => true, other => fail other }
+    let p_extra = try { let _ = parse_args(["cache", "prune", "extra"], DRIVE_DEFAULT_DB, blood.diag.RenderFormat.Compact)?; false } catch { CliError.ExtraOperand { verb: "cache", .. } => true, other => fail other }
     assert p_bad_sub && p_bad_gb && p_plus_gb && p_extra
 
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {

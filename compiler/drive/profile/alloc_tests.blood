@@ -351,7 +351,7 @@ test "profile_alloc: incomplete stats do not poison regime, save receipt, or com
 /// Local repo-root probe so `profile_alloc_tests` has no reaching-test edge from `skill_drift_tests`.
 priv fn pa_repo_root(mut disk: blood.drive_core.Disk) -> str needs { std.os.Libc } {
     for prefix in ["", "../", "../../"] {
-        let ok: bool = try { let _ = blood.drive_core.disk_read(mut disk, "${prefix}std/rt/buf.blood")?; true } catch { _ => false }
+        let ok: bool = try { let _ = blood.drive_core.disk_read(mut disk, "${prefix}std/rt/buf.blood")?; true } catch { std.NotFound {} | blood.drive_core.IoFailed { .. } => false }
         if ok { return prefix.clone() }
     }
     ""

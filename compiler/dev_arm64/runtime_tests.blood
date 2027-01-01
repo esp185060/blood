@@ -177,7 +177,7 @@ fn arm64_wait_count(counter: std.sync.Atomic<u32>, want: u32, extra_ms: u64) {
 
 fn arm64_run_patch_pkt(pkt: str, imm: u8, started: std.sync.Atomic<u32>, status: std.sync.Atomic<u32>) -> u64 needs { std.os.Libc, std.sys.Fs } {
     let loaded = try { read_packet<Image>(pkt)? } catch {
-        _ => {
+        blood.dev.BackendFault.InvalidIr(_) | blood.dev.BackendFault.Unsupported(_) | blood.dev.BackendFault.Io(_) | blood.dev.BackendFault.LayoutOverflow(_) => {
             let _ = started.fetch_add(1u32, std.sync.Ordering.AcqRel)
             status.store(4u32, std.sync.Ordering.Release)
             return 0u64

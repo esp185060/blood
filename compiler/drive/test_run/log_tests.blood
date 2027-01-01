@@ -106,7 +106,7 @@ test "test_run_log: CLI parses --last and --failed and rejects invalid flag comb
         ["test", "--failed", "--fuzz", "10"],
     ]
     for argv in bad_cases {
-        let rejected: bool = try { let _ = trl_parse(argv.clone())?; false } catch { CliError.BadOperand { .. } => true, _ => false }
+        let rejected: bool = try { let _ = trl_parse(argv.clone())?; false } catch { CliError.BadOperand { .. } => true, other => fail other }
         assert rejected
     }
 }

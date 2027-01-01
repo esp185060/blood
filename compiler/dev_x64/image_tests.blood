@@ -290,8 +290,8 @@ test "only typed capacity faults, never Fallback refusals, retry from a fresh ge
     }
     assert arena_full
     let oversized = try { let _ = reserve(Span {}, 80, 64, mut cursor)?; "" } catch {
-        CapacityKind.Arena => ""
-        CapacityKind.Got => ""
+        CapacityKind.Arena => fail CapacityKind.Arena
+        CapacityKind.Got => fail CapacityKind.Got
         blood.dev.Fallback { reason } => reason
     }
     assert oversized == "unit exceeds segment"

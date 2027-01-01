@@ -329,7 +329,7 @@ test "a parameter named twice in `from` is refused with what to write" {
             assert diags[0].args.len() == 1
             match diags[0].args[0] { .Word { text } => text.clone(), _ => "" }
         }
-        blood.Unsupported => ""
+        other => fail other
     }
     assert said == "`from` names `s` more than once: name it once"
 }

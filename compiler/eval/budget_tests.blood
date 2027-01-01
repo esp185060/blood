@@ -349,12 +349,12 @@ test "a const's @budget rejects values above MAX_CONST_STEPS / MAX_CONST_ALLOCS 
     let bad_steps: bool = try {
         let _ = blood.resolve.spec_resolve("namespace t; @budget(max_steps: 500000001) const K: u64 = 1u64;", empty.clone())?
         false
-    } catch { blood.Rejected { diags } => diags.len() == 1 && diags[0].args.len() == 1 && diags[0].args[0] is blood.DiagArg.Word { text } && text.contains("500000000"), _ => false }
+    } catch { blood.Rejected { diags } => diags.len() == 1 && diags[0].args.len() == 1 && diags[0].args[0] is blood.DiagArg.Word { text } && text.contains("500000000"), other => fail other }
     assert bad_steps
     let bad_allocs: bool = try {
         let _ = blood.resolve.spec_resolve("namespace t; @budget(max_heap_allocs: 10000001) const K: u64 = 1u64;", empty)?
         false
-    } catch { blood.Rejected { diags } => diags.len() == 1 && diags[0].args.len() == 1 && diags[0].args[0] is blood.DiagArg.Word { text } && text.contains("10000000"), _ => false }
+    } catch { blood.Rejected { diags } => diags.len() == 1 && diags[0].args.len() == 1 && diags[0].args[0] is blood.DiagArg.Word { text } && text.contains("10000000"), other => fail other }
     assert bad_allocs
     // Defense-in-depth clamp for synthetic DefBudget / BirBudget values bypassing resolve.
     let syn_def = Option<blood.DefBudget>.Some(blood.DefBudget { copies: Option.None, allocs: Option.Some(std.u64.MAX), steps: Option.Some(std.u64.MAX) })

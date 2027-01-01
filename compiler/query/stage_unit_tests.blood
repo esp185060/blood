@@ -159,7 +159,7 @@ test "stage_unit and stage_inst batch independent missing demands in one pass an
     let scope_ri = UnitScope {}
     let call1 = UnitCall.root(c1)
     let ri_need = try { let _ = read_interface(mut rec_ri, mut scope_ri, call1, false, false)?; false }
-        catch { blood_core.ReadFault.Need(_) => true, _ => false }
+        catch { blood_core.ReadFault.Need(_) => true, other => fail other }
     assert ri_need
     assert su_has_output_demand(rec_ri, c1, .Instance, .Abi)
     assert su_has_output_demand(rec_ri, c1, .Instance, .Failure)
@@ -169,7 +169,7 @@ test "stage_unit and stage_inst batch independent missing demands in one pass an
     rec_inc.outputs.insert(output_key(member_product(c1, .Instance), .Failure), .None)
     let scope_inc = UnitScope {}
     let ri_inc = try { let _ = read_interface(mut rec_inc, mut scope_inc, call1, false, false)?; false }
-        catch { blood_core.ReadFault.Inconsistent => true, _ => false }
+        catch { blood_core.ReadFault.Inconsistent => true, other => fail other }
     assert ri_inc
 
     // 3. `unit_runtime` demands every active missing runtime root in one wave.
@@ -180,7 +180,7 @@ test "stage_unit and stage_inst batch independent missing demands in one pass an
         runtime: [RuntimeRoot { name: "std.rt.arg_at", id: c1 }, RuntimeRoot { name: "std.rt.arena_alloc", id: c2 }]
     }
     let rt_need = try { unit_runtime(mut rec_rt, mut scope_rt, target_rt)?; false }
-        catch { blood_core.ReadFault.Need(_) => true, _ => false }
+        catch { blood_core.ReadFault.Need(_) => true, other => fail other }
     assert rt_need
     assert su_has_output_demand(rec_rt, c1, .Instance, .Abi) && su_has_output_demand(rec_rt, c1, .Instance, .Failure)
     assert su_has_output_demand(rec_rt, c2, .Instance, .Abi) && su_has_output_demand(rec_rt, c2, .Instance, .Failure)
@@ -204,7 +204,7 @@ test "stage_unit and stage_inst batch independent missing demands in one pass an
         release_verify: false
     }
     let up_need = try { let _ = unit_project(mut rec_up, self_unit, DevKey { id: self_id }, CloseTarget { triple: "x86_64-unknown-linux-gnu" }, move body)?; false }
-        catch { blood_core.ReadFault.Need(_) => true, _ => false }
+        catch { blood_core.ReadFault.Need(_) => true, other => fail other }
     assert up_need
     for cid in [self_id, c1, c2] {
         assert su_has_output_demand(rec_up, cid, .Instance, .Abi) && su_has_output_demand(rec_up, cid, .Instance, .Failure)
@@ -216,7 +216,7 @@ test "stage_unit and stage_inst batch independent missing demands in one pass an
     ckey.defs = [blood.DefSubject.Definition { hi: d1.hi, lo: d1.lo }, blood.DefSubject.Definition { hi: d2.hi, lo: d2.lo }]
     let slots: Vec<Option<blood.ingest.Lineage>> = [.Some(as_lineage(c1)), .Some(as_lineage(c2))]
     let ie_need = try { let _ = inst_env(mut rec_ie, self_id, ckey, slots, false)?; false }
-        catch { blood_core.ReadFault.Need(_) => true, _ => false }
+        catch { blood_core.ReadFault.Need(_) => true, other => fail other }
     assert ie_need
     for id in [self_id, d1, d2, c1, c2] {
         let seen = su_has_output_demand(rec_ie, id, .Contract, .Fields) || su_has_output_demand(rec_ie, id, .Contract, .Signature)
@@ -237,7 +237,7 @@ test "stage_unit and stage_inst batch independent missing demands in one pass an
         edges: [[], []]
     }
     let is_wait = try { let _ = inst_solve(mut rec_is, blood.link.InstanceInput { cfg, env, args: [] }, .None)?; false }
-        catch { blood_core.ReadFault.Need(_) | blood_core.ReadFault.Unavailable => true, _ => false }
+        catch { blood_core.ReadFault.Need(_) | blood_core.ReadFault.Unavailable => true, other => fail other }
     assert is_wait
     for cid in [c1, c2] {
         assert su_has_binding_demand(rec_is, cid)

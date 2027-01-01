@@ -1272,7 +1272,6 @@ test "shallow clone BASE_REF falls back to a direct parent header for checks 5 a
         let cmp: str = std.text.concat("comp", "at:")
         let tag: str = "${cmp} ${exp}"
         let leg: str = std.text.concat("leg", "acy ")
-        let bc: str = std.text.concat("back", "-compat")
         let today: str = "2026-12-18"
         std.sys.Fs.make_dir_all("${up}/pkg/foo")?
         kr_git(up, ["init", "-q"])
