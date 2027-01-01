@@ -480,7 +480,7 @@ priv fn run_with_raw_args(raw_words: Vec<std.bytes.Bytes>) -> RunResult needs { 
     run_with_info(raw_words, mut completion)?
 }
 
-priv fn run_with_info(raw_words: Vec<std.bytes.Bytes>, mut completion: Option<str>) -> RunResult needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, std.os.Libc, std.tasks.Tasks, std.sys.Process, walk.DarwinBulkSys, std.sys.Clock } fails { Fault, std.sys.IoError, Malformed, std.os.Errno, regex.Refused, NotFound } {
+priv fn run_with_info(raw_words: Vec<std.bytes.Bytes>, mut completion: Option<str>) -> RunResult needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, std.os.Libc, std.tasks.Tasks, std.sys.Process, walk.DarwinBulkSys, std.sys.Clock } fails { Fault, std.os.Errno, regex.Refused, NotFound } {
     check_argv_utf8_cli(raw_words.view_of(), std.os.target_os())?
     let eff_argv: Vec<std.bytes.Bytes> = expand_config_argv_bytes(raw_words.view_of())
     let opts: Options = try { parse_argv_bytes(eff_argv.view_of())? } catch {
@@ -703,8 +703,6 @@ pub fn main() -> u8 {
             },
             Fault.Usage { msg } => { std.sys.Stdio.eprintln(msg); MainExit.Code { code: 2u8 } },
             regex.Refused { from, to, why } => MainExit.Code { code: regex_error(from, to, why) },
-            std.sys.IoError { kind, path } => { std.sys.Stdio.eprintln("bgrep: $path: $kind"); MainExit.Code { code: 2u8 } },
-            Malformed { .. } => { std.sys.Stdio.eprintln("bgrep: a .gitignore is not UTF-8"); MainExit.Code { code: 2u8 } },
             std.os.Errno { code } => if code == std.os.EPIPE {
                 MainExit.BrokenPipe
             } else {
