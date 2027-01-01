@@ -3332,8 +3332,8 @@ test "torture: float NaN comparisons never contradict or prove OOB in Check or I
             (compiler.BirBinOp.Le, false),
         ]
         for (cmp_op, nan_on_then) in cases {
-            assert vt_site(vt_unit_err(types.clone(), vt_nan_branch(cmp_op, nan_on_then, compiler.Bounds.Proved))) is Option.Some { value: ProofSite.IndexBounds }
-            let inf = infer_bir(types.clone(), vt_nan_branch(cmp_op, nan_on_then, compiler.Bounds.Checked))
+            assert vt_site(vt_unit_err(types, vt_nan_branch(cmp_op, nan_on_then, compiler.Bounds.Proved))) is Option.Some { value: ProofSite.IndexBounds }
+            let inf = infer_bir(types, vt_nan_branch(cmp_op, nan_on_then, compiler.Bounds.Checked))
             assert inf.blocks[1].insts[1].op is compiler.BirOp.LoadPlace { place, .. }
                 && place.projections[0] is compiler.BirProj.Index { bounds: compiler.Bounds.Checked, .. }
         }

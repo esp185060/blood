@@ -1575,7 +1575,7 @@ test "sig_refined_base walks stacked refined aliases and terminates on cycles" {
     let byte = blood.Types { nodes: [blood.TyNode.Int { signed: false, bits: 8 }] }
     let named = blood.Types { nodes: [blood.TyNode.Named { slot: blood.SlotPath { slots: [0] }, args: [] }] }
     let law = blood.SigLaw { clauses: [] }
-    let nz = blood.Sig { hash: blood.Hash { a: 1, b: 0, c: 0, d: 0 }, generics: [], types: byte.clone(), node: blood.SigNode.Refined { origin: blood.NominalOrigin { a: 1, b: 0 }, base: blood.Ordinal.of(0), law: law.clone() } }
+    let nz = blood.Sig { hash: blood.Hash { a: 1, b: 0, c: 0, d: 0 }, generics: [], types: byte, node: blood.SigNode.Refined { origin: blood.NominalOrigin { a: 1, b: 0 }, base: blood.Ordinal.of(0), law: law.clone() } }
     let small = blood.Sig { hash: blood.Hash { a: 2, b: 0, c: 0, d: 0 }, generics: [], types: named.clone(), node: blood.SigNode.Refined { origin: blood.NominalOrigin { a: 2, b: 0 }, base: blood.Ordinal.of(0), law: law.clone() } }
     let cyc = blood.Sig { hash: blood.Hash { a: 3, b: 0, c: 0, d: 0 }, generics: [], types: named.clone(), node: blood.SigNode.Refined { origin: blood.NominalOrigin { a: 3, b: 0 }, base: blood.Ordinal.of(0), law } }
     let c_u32 = blood.Sig { hash: blood.Hash { a: 4, b: 0, c: 0, d: 0 }, generics: [], types: blood.Types { nodes: [blood.TyNode.Int { signed: false, bits: 32 }] }, node: blood.SigNode.Const { origin: blood.NominalOrigin { a: 4, b: 0 }, ty: blood.Ordinal.of(0), value: blood.SigConstValue.Bits { bits: 42 } } }

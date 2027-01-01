@@ -1269,7 +1269,7 @@ test "service providers_at deduplicates shared leaves and enforces cycles, skewe
     let dense = svc_fx_env()
     let base_leaf = svc_push_layer(mut dense, 0)
     let us: Vec<u32> = [svc_push_bundle(mut dense, i, [base_leaf]) for i in 0..70]
-    let vs: Vec<u32> = [svc_push_bundle(mut dense, 100 + i, us.clone()) for i in 0..70]
+    let vs: Vec<u32> = [svc_push_bundle(mut dense, 100 + i, us) for i in 0..70]
     let d_top = svc_push_bundle(mut dense, 200, vs)
     dense.sigs.slot = [d_top]
     assert try { let _ = providers_at(dense, blood.SlotPath { slots: [0] }, 0u32, blood.Site.Whole)?; false } catch {

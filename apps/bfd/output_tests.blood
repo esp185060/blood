@@ -1334,7 +1334,7 @@ test "FmtTemplate.parse and parse_word_bytes share one placeholder parser with e
             let p: str = paths[pi]
             let rendered_fmt: std.bytes.Bytes = std.bytes.Bytes.new()
             FmtTemplate.generate(ft, p, false, b"", mut rendered_fmt)
-            let want: str = filter_test_render(parse_word(tpl.clone()), p.clone())
+            let want: str = filter_test_render(parse_word(tpl), p.clone())
             assert std.text.from_utf8_lossy(rendered_fmt.view_of()) == want
         }
     }

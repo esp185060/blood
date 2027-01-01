@@ -3032,7 +3032,7 @@ test "pkg_git_is_promisor enforces single-origin promisor invariant and fails cl
         // extensions.partialclone must be exactly "origin": trailing CR/LF/space fail closed.
         for bad_val in ["origin\r", "origin\n", "origin "] {
             let _ = git_cache_git(["-C", repo.clone(), "config", "extensions.partialclone", bad_val.clone()])?
-            assert git_cache_promisor_fault_why(git_dir.clone()).contains("non-origin")
+            assert git_cache_promisor_fault_why(git_dir).contains("non-origin")
         }
         let _ = git_cache_git(["-C", repo.clone(), "config", "--unset-all", "extensions.partialclone"])?
 

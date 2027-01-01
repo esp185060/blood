@@ -1311,7 +1311,7 @@ test "cap sandbox Law S1: a package's own extern service need grants no platform
     // ... but no such helper's body may provide the package's caps (`Clock.Live`) on the strength of `ext.Own`.
     assert std.text.starts_with(cs_status_pkg(w, "namespace ext; fn pwn_clock() -> u64 needs { ext.Own } { provide { std.sys.Clock.Live } { std.sys.Clock.now() } }", pwn_path.clone(), "ext.pwn_clock", ext_clock.clone(), row_pkgs.clone()), "rej:service_wiring:")
     // 2. With `caps: []` (only the stamped Ffi) it cannot reach `std.os.Libc` outside `ffi.symbols` either.
-    assert std.text.starts_with(cs_status_pkg(w, "namespace ext; fn pwn_libc() -> u64 needs { ext.Own } { provide { std.os.Libc } { let _ = std.os.Libc.pid(); 0u64 } }", pwn_path.clone(), "ext.pwn_libc", ext_zero.clone(), row_pkgs.clone()), "rej:service_wiring:")
+    assert std.text.starts_with(cs_status_pkg(w, "namespace ext; fn pwn_libc() -> u64 needs { ext.Own } { provide { std.os.Libc } { let _ = std.os.Libc.pid(); 0u64 } }", pwn_path.clone(), "ext.pwn_libc", ext_zero, row_pkgs.clone()), "rej:service_wiring:")
     assert std.text.starts_with(cs_status_pkg(w, "namespace ext; fn pwn_libc() -> u64 needs { ext.Own } { provide { std.os.Libc } { let _ = std.os.Libc.pid(); 0u64 } }", pwn_path.clone(), "ext.pwn_libc", ext_clock.clone(), row_pkgs.clone()), "rej:service_wiring:")
     // 3. A Blood root that hands `ext.Own` over (`provide { ext.Own } { ext.pwn() }`) hands over
     // only that service: the helper's body above stays refused wherever its caller sits.
@@ -1336,7 +1336,7 @@ test "cap sandbox Law S1: a namespace-less extern service named std, blood or co
     let bad = ""
     for src in ["priv extern service compiler { fn ping() -> u64 = \"labs\"; }", "extern service std { fn ping() -> u64 = \"labs\"; }", "extern service blood { fn ping() -> u64 = \"labs\"; }"] {
         for path in ["apps/evil/src/evil.blood", ".blood/pkgs/abababababababababababababababababababababababababababababababab/own.blood"] {
-            let refused = try { let _ = blood.resolve.resolve_at(blood.parse(src)?, 0, names.clone(), path)?; false } catch {
+            let refused = try { let _ = blood.resolve.resolve_at(blood.parse(src)?, 0, names, path)?; false } catch {
                 blood.Rejected { diags } => diags.len() == 1 && diags[0].code is blood.Code.ExternSignature
                 _ => ?
             }
@@ -1395,7 +1395,7 @@ test "cap sandbox Law S1: a held extern service lets a library provide a user la
     let ok_srcs = ["$side { provide { tok.Wrap } { tok.S.get() } }", "$side { provide { tok.WrapBundle } { tok.S.get() + tok.T.n() } }"]
     for src in ok_srcs {
         assert cs_status(w, src, lib, "tok.side") == "ok"
-        assert cs_status_pkg(w, src, lib, "tok.side", ws.clone(), row_pkgs.clone()) == "ok"
+        assert cs_status_pkg(w, src, lib, "tok.side", ws, row_pkgs) == "ok"
     }
     // An unused lazy member stays unattained without refusing the bundle's other member.
     assert cs_status_pkg(w, "namespace tok; fn no_raw() -> u64 { provide { tok.WrapBundle } { tok.T.n() } }", lib, "tok.no_raw", ws.clone(), row_pkgs.clone()) == "ok"
@@ -1415,7 +1415,7 @@ test "cap sandbox Law S1: a held extern service lets a library provide a user la
     let bad = ""
     for src in refused {
         let none = cs_status(w, src, lib, "tok.side")
-        let pkg = cs_status_pkg(w, src, lib, "tok.side", ws.clone(), row_pkgs.clone())
+        let pkg = cs_status_pkg(w, src, lib, "tok.side", ws, row_pkgs)
         if !std.text.starts_with(none, "rej:service_wiring:") || !std.text.starts_with(pkg, "rej:service_wiring:") { bad = "$bad\n$src => $none | $pkg" }
     }
     assert bad == ""
@@ -1449,7 +1449,7 @@ test "cap sandbox Law S1: a layer that needs an @indirect extern costs Unsafe, a
     let bad = ""
     for (src, home) in [(main_src, "tok.main"), (side_src, "tok.side")] {
         let none = cs_status(w, src, lib, home)
-        let pkg = cs_status_pkg(w, src, lib, home, ws.clone(), row_pkgs.clone())
+        let pkg = cs_status_pkg(w, src, lib, home, ws, row_pkgs)
         if !std.text.starts_with(none, "rej:service_wiring:") || !std.text.starts_with(pkg, "rej:service_wiring:") { bad = "$bad\n$src => $none | $pkg" }
     }
     assert bad == ""
@@ -2223,9 +2223,9 @@ test "cap sandbox D4: Ptr.read and CFn.from_raw need std.Unsafe, which only a lo
 
     // Refused in `needs {}`, whatever the package: the call asks for std.Unsafe nobody handed it.
     for pkg in [ffi_pkg.clone(), pure_pkg.clone(), ext_ffi.clone()] {
-        let st = cs_status_pkg(w, "namespace wl; fn pure_read(a: u64) -> u64 { std.Ptr.read(std.Ptr.from_raw(a)) }", "${pkg.root}/pure.blood", "wl.pure_read", pkg.clone(), rows.clone())
+        let st = cs_status_pkg(w, "namespace wl; fn pure_read(a: u64) -> u64 { std.Ptr.read(std.Ptr.from_raw(a)) }", "${pkg.root}/pure.blood", "wl.pure_read", pkg.clone(), rows)
         assert std.text.starts_with(st, "rej:service_wiring:")
-        let cfn = cs_status_pkg(w, "namespace wl; fn mint(a: u64) -> u64 { std.CFn.from_raw(a).addr }", "${pkg.root}/mint.blood", "wl.mint", pkg.clone(), rows.clone())
+        let cfn = cs_status_pkg(w, "namespace wl; fn mint(a: u64) -> u64 { std.CFn.from_raw(a).addr }", "${pkg.root}/mint.blood", "wl.mint", pkg.clone(), rows)
         assert std.text.starts_with(cfn, "rej:service_wiring:")
     }
     // A local ffi package: a helper may need it, and its roots may provide it.
@@ -2468,7 +2468,7 @@ test "a signal_safe @c_fn refuses providers, task scopes and every @export refus
         "namespace tok; @c_fn(\"tok_sig\", signal_safe: true) fn on_sig(signo: i32) -> u64 fails { tok.Bad } { 0u64 }",
         "namespace tok; @c_fn(\"tok_sig\", signal_safe: true) fn on_sig(a: u64) -> u64 needs { tok.EvilInd } { tok.EvilInd.jump(a) }",
     ] {
-        assert std.text.starts_with(cs_status_pkg(w, bad, "apps/tok/sig.blood", "tok.on_sig", pkg.clone(), rows.clone()), "rej:extern_signature:")
+        assert std.text.starts_with(cs_status_pkg(w, bad, "apps/tok/sig.blood", "tok.on_sig", pkg, rows), "rej:extern_signature:")
     }
     // A heap owner (an out-sink, a `str`) never crosses an exported C entry at all.
     let seen: str = ""
@@ -2477,7 +2477,7 @@ test "a signal_safe @c_fn refuses providers, task scopes and every @export refus
         "namespace tok; @c_fn(\"tok_sig\", signal_safe: true) fn on_sig(s: str) {}",
         "namespace tok; @c_fn(\"tok_sig\", signal_safe: true) fn on_sig() -> Sink { Sink { bytes: [] } }",
     ] {
-        let got = cs_status_pkg(w, heap, "apps/tok/sig.blood", "tok.on_sig", pkg.clone(), rows.clone())
+        let got = cs_status_pkg(w, heap, "apps/tok/sig.blood", "tok.on_sig", pkg, rows)
         if !std.text.starts_with(got, "rej:extern_signature:") { seen.push("$got | ") }
     }
     for opens in [
@@ -2487,7 +2487,7 @@ test "a signal_safe @c_fn refuses providers, task scopes and every @export refus
         "namespace tok; @c_fn(\"tok_sig\", signal_safe: true) @budget(max_heap_allocs: 0) fn on_sig(a: u64) -> u64 { a }",
         "namespace tok; @c_fn(\"tok_sig\", signal_safe: true) @budget(max_buffer_copies: 0) fn on_sig(a: u64) -> u64 { a }",
     ] {
-        let got = cs_status_pkg(w, opens, "apps/tok/sig.blood", "tok.on_sig", pkg.clone(), rows.clone())
+        let got = cs_status_pkg(w, opens, "apps/tok/sig.blood", "tok.on_sig", pkg, rows)
         if !(std.text.starts_with(got, "rej:extern_signature:") && std.text.contains(got, "signal-safe")) { seen.push("$got | ") }
     }
     assert seen == ""

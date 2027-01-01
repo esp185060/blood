@@ -1713,7 +1713,7 @@ test "an escaped slot homes neither the call that reads its view nor a later who
         params: [], return_type: 1, slots: [BirSlot { id: 0, name: "x", ty: 2, kind: BirSlotKind.Local }], reg_types: [1, 2, 3, 2, 2, 1],
         blocks: [quiet_block(0, insts, BirTerminator.Return { value: 5, origin: Option<u32>.None })],
         uses_arena: false, fails: Option<BirEnumDef>.None, wired: [], needs: [], call_caps: [],
-        counted: Option<FnOwnership>.Some(FnOwnership { regs: Vec.filled(6, no_rc), slots: [no_rc], blocks: [BlockOwnership { dead_on_entry: [], entry: [SlotState.Uninit], insts: Vec.filled(8, eo.clone()) }] }) }
+        counted: Option<FnOwnership>.Some(FnOwnership { regs: Vec.filled(6, no_rc), slots: [no_rc], blocks: [BlockOwnership { dead_on_entry: [], entry: [SlotState.Uninit], insts: Vec.filled(8, eo) }] }) }
     m.functions = [BirFunctionEntry { def: 0, function: f }, BirFunctionEntry { def: 1, function: callee }]
     let w = BirWire { target: "x86_64-unknown-linux-gnu", entry_abi: EntryAbi.Program, arena_capacity_bytes: 65536, unchecked_bounds: false, module: m, library: Option.None }
     let ir = emit_fn_unit(fixture_unit_input(w, 0, StepCount.Off, false)?)?
@@ -1803,7 +1803,7 @@ priv fn byplace_borrow_wire(call_before_read: bool) -> BirWire {
         params: [], return_type: 1, slots: [BirSlot { id: 0, name: "x", ty: 2, kind: BirSlotKind.Local }], reg_types: [1, 2, 0, 2, 1, 1, 2],
         blocks: [quiet_block(0, insts, BirTerminator.Return { value: 4, origin: Option<u32>.None })],
         uses_arena: false, fails: Option<BirEnumDef>.None, wired: [], needs: [], call_caps: [],
-        counted: Option<FnOwnership>.Some(FnOwnership { regs: Vec.filled(7, RcFlags { borrowed: false, needs_zero: false }), slots: [RcFlags { borrowed: false, needs_zero: false }], blocks: [BlockOwnership { dead_on_entry: [], entry: [SlotState.Uninit], insts: Vec.filled(n, eo.clone()) }] }) }
+        counted: Option<FnOwnership>.Some(FnOwnership { regs: Vec.filled(7, RcFlags { borrowed: false, needs_zero: false }), slots: [RcFlags { borrowed: false, needs_zero: false }], blocks: [BlockOwnership { dead_on_entry: [], entry: [SlotState.Uninit], insts: Vec.filled(n, eo) }] }) }
     m.functions = [BirFunctionEntry { def: 0, function: f }, BirFunctionEntry { def: 1, function: callee }]
     BirWire { target: "x86_64-unknown-linux-gnu", entry_abi: EntryAbi.Program, arena_capacity_bytes: 65536, unchecked_bounds: false, module: m, library: Option.None }
 }

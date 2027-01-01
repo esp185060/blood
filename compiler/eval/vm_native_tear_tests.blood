@@ -1288,13 +1288,13 @@ test "wrap shifts mask their amount bit for bit on the VM, a clang -O3 binary an
             let x = rows[i].3
             let xlit = rows[i].4.clone()
             for n in [0u64, 1u64, w - 1u64, w, w + 1u64, 255u64] {
-                cases.push(WCase { call: wsh_to_u64(t.clone(), "wshl_${t}(${xlit}, ${n}${t})"), bits: wsh_shl(w, x, n), traps: false })
-                cases.push(WCase { call: wsh_to_u64(t.clone(), "wshr_${t}(${xlit}, ${n}${t})"), bits: wsh_shr(w, signed, x, n), traps: false })
+                cases.push(WCase { call: wsh_to_u64(t, "wshl_${t}(${xlit}, ${n}${t})"), bits: wsh_shl(w, x, n), traps: false })
+                cases.push(WCase { call: wsh_to_u64(t, "wshr_${t}(${xlit}, ${n}${t})"), bits: wsh_shr(w, signed, x, n), traps: false })
             }
             // A checked shift still traps at the width and computes the same bits below it.
             for n in [w - 1u64, w] {
-                cases.push(WCase { call: wsh_to_u64(t.clone(), "cshl_${t}(${xlit}, ${n}${t})"), bits: wsh_shl(w, x, n), traps: n >= w })
-                cases.push(WCase { call: wsh_to_u64(t.clone(), "cshr_${t}(${xlit}, ${n}${t})"), bits: wsh_shr(w, signed, x, n), traps: n >= w })
+                cases.push(WCase { call: wsh_to_u64(t, "cshl_${t}(${xlit}, ${n}${t})"), bits: wsh_shl(w, x, n), traps: n >= w })
+                cases.push(WCase { call: wsh_to_u64(t, "cshr_${t}(${xlit}, ${n}${t})"), bits: wsh_shr(w, signed, x, n), traps: n >= w })
             }
         }
         let konst: Vec<u64> = [wsh_shl(8, 165, 8), wsh_shl(32, 4294967167, 32), wsh_shr(64, true, 18446744073709551487u64, 64), wsh_shr(32, false, 3735928559u64, 255)]

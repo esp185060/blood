@@ -1118,7 +1118,7 @@ test "cache-key owner files register every direct raw BLAKE3 caller in is_hash_c
     }
 
     // Positive controls for impl/trait/layer member fns, fn-value refs, and receiver-syntax calls.
-    let probe_src = "namespace probe\n".clone()
+    let probe_src = "namespace probe\n"
     probe_src.push("trait T { fn via_impl(x: [u8]) -> [u8; 32] }\n")
     probe_src.push("struct S {}\n")
     probe_src.push("impl T for S { fn via_impl(x: [u8]) -> [u8; 32] { std.hash.blake3(x) } }\n")

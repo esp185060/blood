@@ -98,7 +98,7 @@ test "link_knobs_for_driver preserves sanitizer for cc drivers on macOS and Linu
         for kind in [LinkKind.Executable, LinkKind.CDylib] {
             let is_clang = link_driver_is_clang(MACOS_ARM64, kind, "/usr/bin/cc", raw.lto)
             assert !is_clang
-            let eff = link_knobs_for_driver(raw.clone(), is_clang)
+            let eff = link_knobs_for_driver(raw, is_clang)
             assert eff.lto is LtoMode.Off && eff.pgo is PgoMode.Off && !eff.tls_gnu2 && eff.emit_relocs && eff.sanitizer == s
             let plan = LinkPlan { objects: ["/o/a.o"], out_path: "out/app", kind, target: MACOS_ARM64, purpose: EmitPurpose.Release, knobs: eff }
             let argv = link_argv(plan.clone(), LinkInputs {}, "r.rsp", "r.tmp", LinkLld.Absent)
@@ -108,9 +108,9 @@ test "link_knobs_for_driver preserves sanitizer for cc drivers on macOS and Linu
         // Linux cc and /usr/bin/cc for Executable and CDylib.
         for driver in ["cc", "/usr/bin/cc"] {
             for kind in [LinkKind.Executable, LinkKind.CDylib] {
-                let is_clang = link_driver_is_clang(LINUX_X64, kind, driver.clone(), raw.lto)
+                let is_clang = link_driver_is_clang(LINUX_X64, kind, driver, raw.lto)
                 assert !is_clang
-                let eff = link_knobs_for_driver(raw.clone(), is_clang)
+                let eff = link_knobs_for_driver(raw, is_clang)
                 assert eff.lto is LtoMode.Off && eff.pgo is PgoMode.Off && !eff.tls_gnu2 && eff.emit_relocs && eff.sanitizer == s
                 let plan = LinkPlan { objects: ["/o/a.o"], out_path: "out/app", kind, target: LINUX_X64, purpose: EmitPurpose.Release, knobs: eff }
                 let argv = link_argv(plan, LinkInputs {}, "r.rsp", "r.tmp", LinkLld.Absent)

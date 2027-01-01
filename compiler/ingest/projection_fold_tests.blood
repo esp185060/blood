@@ -520,7 +520,7 @@ test "projection_fold: sv3_fold_local_projections preserves local private file_o
     ]
     let ext_wrap: Vec<ExternalCompanionOwner> = [ExternalCompanionOwner {
         key: pf_pub_key("app", "Wrap"),
-        path: wrap_path.clone(),
+        path: wrap_path,
         lineage: pf_lin(420u64),
         home: "app",
         file_only: false,

@@ -364,7 +364,7 @@ test "an OS test with no foreign call declares the assertion trap its pruned blo
         let cc = ir_judge_cc(); assert cc != ""
         for os in [BirOp.TargetLinux { dst: 0 }, BirOp.TargetOs { dst: 3 }] {
             for t in ["x86_64-unknown-linux-gnu", "aarch64-apple-darwin"] {
-                let unit = ir_probe_unit(rtp_linux_only_wire(t, os.clone()), [])?
+                let unit = ir_probe_unit(rtp_linux_only_wire(t, os), [])?
                 let declared: bool = for d in unit.rt_decls { if d.sym == "@__blood_trap_assertion_failed" { break true } } else { false }
                 assert declared
                 let ir = emit_fn_unit(unit)?

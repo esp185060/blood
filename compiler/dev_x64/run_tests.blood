@@ -344,7 +344,7 @@ priv fn write_crafted_launcher(path: str, prefix: Vec<u8>, raw: Vec<u8>) needs {
 priv fn wait_file_exists(path: str, timeout_ms: u64) -> bool needs { std.os.Libc, std.sys.Fs } {
     let deadline = std.rt.monotonic_ns() + timeout_ms * 1_000_000u64
     loop {
-        if std.sys.Fs.exists(path.clone()) ?? false { return true }
+        if std.sys.Fs.exists(path) ?? false { return true }
         if std.rt.monotonic_ns() >= deadline { return false }
         let _ = blood.dev.readable(-1, 2)
     }
@@ -432,8 +432,8 @@ test "read_launcher rejects missing newline, non-shebang, and malformed headers 
             "#!/usr/bin/blood $RUN_FLAG\r\n",
         ]
         for i in 0u64..bad_headers.len() {
-            write_crafted_launcher(path.clone(), std.bytes.of_str(bad_headers[i].clone()), raw)?
-            assert (try read_launcher(path.clone())) is .Err
+            write_crafted_launcher(path, std.bytes.of_str(bad_headers[i].clone()), raw)?
+            assert (try read_launcher(path)) is .Err
         }
 
         let with_nul = std.bytes.of_str("#!/bin/sh")

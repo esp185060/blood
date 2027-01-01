@@ -109,7 +109,7 @@ test "Wave 3 typed hole in a later impl or layer op or an ensures keeps its loca
         let root = "$dir/app"
         let db = "$dir/db"
         let source = "namespace app;\nfn iap(cb: |u64| -> u64) -> u64 { cb(1) }\ntrait Probe { fn first(x: Self) -> u64; fn second(x: Self, target: u64) -> u64; }\nstruct Box { v: u64 }\nimpl Probe for Box { fn first(x: Self) -> u64 { iap(|_| x.v) } fn second(x: Self, target: u64) -> u64 { $$todo } }\nservice Svc { fn first() -> u64; fn second(req: u64) -> u64; }\nlayer Lay: Svc { fn first() -> u64 { iap(|_| 0) } fn second(req: u64) -> u64 { $$todo } }\nfn ens(x: u64) -> u64 ensures |r| r == $$todo { iap(|_| x) }\n"
-        cqt_seed_files(root, [("ops.blood", source.clone())])
+        cqt_seed_files(root, [("ops.blood", source)])
         let lay = cqt_check_text(root, db, "app.Lay")?
         assert lay.contains(" req : u64") && !lay.contains("  : ")
         let ens = cqt_check_text(root, db, "app.ens")?

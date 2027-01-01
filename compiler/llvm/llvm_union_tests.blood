@@ -305,7 +305,7 @@ priv fn u_stores_to(ir: str, ptr: str) -> bool {
 
 
 priv fn u_csig(symbol: str, params: Vec<CParam>, ret: CRet) -> CSignature {
-    CSignature { symbol: symbol.clone(), kind: FfiKind.Plain, params: params.clone(), ret: ret.clone(), errno: false, variadic_from: Option<u8>.None, callbacks: [] }
+    CSignature { symbol: symbol.clone(), kind: FfiKind.Plain, params: params.clone(), ret: ret, errno: false, variadic_from: Option<u8>.None, callbacks: [] }
 }
 
 priv fn u_noop_fn(param_ty: u32, conv: ParamConvention) -> BirFunction {

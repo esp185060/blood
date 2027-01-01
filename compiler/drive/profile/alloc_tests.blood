@@ -61,7 +61,7 @@ test "profile_alloc: profile_parse_stats merges shards, demangles glue, and reje
         "blood.profile.stats.v1\t1\t2\t3\noverflow\t1\t2\noverflow\t3\t4\n",
         "site\t1\t16\t8\tapp.f\t-\n",
     ] {
-        assert profile_parse_stats(bad, empty_glue.clone()) is Option.None
+        assert profile_parse_stats(bad, empty_glue) is Option.None
     }
 
     // > 512 site lines rejected.

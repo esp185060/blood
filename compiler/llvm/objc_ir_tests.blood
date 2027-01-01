@@ -517,7 +517,7 @@ test "objc_block_layout rejects 32-bit Wasm32 targets with BodyGap while accepti
         let memo = emit_memo_for(m, tgt)
         for kind in [ObjcBlockKind.View, ObjcBlockKind.Once, ObjcBlockKind.Repeatable] {
             assert try {
-                let _ = objc_block_layout(m, mut memo, tgt, 14, kind, cb.clone())?
+                let _ = objc_block_layout(m, mut memo, tgt, 14, kind, cb)?
                 false
             } catch { BodyGap { reason } => reason.contains("64-bit") }
         }
@@ -525,7 +525,7 @@ test "objc_block_layout rejects 32-bit Wasm32 targets with BodyGap while accepti
     for tgt in [LlvmTarget.Aarch64MacOs, LlvmTarget.X86_64MacOs] {
         let memo = emit_memo_for(m, tgt)
         for kind in [ObjcBlockKind.View, ObjcBlockKind.Once, ObjcBlockKind.Repeatable] {
-            let layout = objc_block_layout(m, mut memo, tgt, 14, kind, cb.clone())?
+            let layout = objc_block_layout(m, mut memo, tgt, 14, kind, cb)?
             let want_total: u64 = if kind is ObjcBlockKind.Once { 40u64 } else { 32u64 }
             assert layout.header_size == OBJC_BLOCK_HEADER_BYTES && layout.total_size == want_total && layout.align == 8
         }

@@ -837,7 +837,7 @@ test "freestanding wasm32 f16 IEEE-754 libcalls compile, link with zero imports,
                 let sum = wasm_parse_binary(bytes)?
                 assert sum.import_sections == 0
                 for exp in ["f16_from_f32", "f16_to_f32", "f16_from_f64", "f16_to_f64", "f16_to_f64_direct"] {
-                    assert wasm_has_export(sum.clone(), exp, 0u8)
+                    assert wasm_has_export(sum, exp, 0u8)
                 }
             }
             let js = wasm_find_js_runner()
@@ -972,7 +972,7 @@ test "freestanding f16 libcalls survive wasm32 ThinLTO and strip cleanly when un
         let f16_exps = [
             "f16_from_f32", "f16_to_f32", "f16_from_f64", "f16_to_f64", "f16_to_f64_direct",
         ]
-        for exp in f16_exps { assert wasm_has_export(lto_sum.clone(), exp, 0u8) }
+        for exp in f16_exps { assert wasm_has_export(lto_sum, exp, 0u8) }
         for (rt_name, cast_name, out_name) in [
             ("rt_prog", "cast", "cast"),
             ("rt_wasi", "cast_wasi", "cast_wasi"),
@@ -1249,7 +1249,7 @@ test "freestanding wasm32 fma and fmod match native libm on edges and 300000 ran
             let bytes = provide { std.sys.SystemFs } { std.sys.Fs.read("$dir/math_$tag.wasm")? }
             let sum = wasm_parse_binary(bytes)?
             assert sum.import_sections == 0
-            for exp in ["fma", "fmaf", "fmod", "fmodf"] { assert wasm_has_export(sum.clone(), exp, 0u8) }
+            for exp in ["fma", "fmaf", "fmod", "fmodf"] { assert wasm_has_export(sum, exp, 0u8) }
         }
         for nm in ["rt", "math"] {
             wasm_run_checked(cc, ["--target=wasm32-unknown-unknown", "-x", "ir", "-O3", "-flto=thin", "-msimd128", "-Werror", "-Wno-override-module", "-c", "$dir/$nm.ll", "-o", "$dir/${nm}_lto.o"])?

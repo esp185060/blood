@@ -163,7 +163,7 @@ test "checked lane ops reject Proved and IndexMax on bad arity or degenerate vec
                     let args: Vec<u32> = if bad_len == 0 { [] } else { [0] }
                     let pool = bir_pool_new()
                     let env = vdop_env(5, 1)
-                    assert vdop_failed_with(vdop_run(types, f, mut pool, mut env, mode, vdop_lane(kind, 7, args, pl.clone(), bounds)), ProofSite.WordBounds)
+                    assert vdop_failed_with(vdop_run(types, f, mut pool, mut env, mode, vdop_lane(kind, 7, args, pl, bounds)), ProofSite.WordBounds)
                 }
                 // Non-vector, zero-width SIMD, zero-width bool array, and out-of-range type ids.
                 for bad_ty in bad_tys {
@@ -172,7 +172,7 @@ test "checked lane ops reject Proved and IndexMax on bad arity or degenerate vec
                     vb_set_const_len(mut pool, mut env, 0, 64)
                     vdop_set_slot_len(mut pool, mut env, 0, 64)
                     vdop_set_u64(mut pool, mut env, 1, 0)
-                    assert vdop_failed_with(vdop_run(types, f, mut pool, mut env, mode, vdop_lane(kind, bad_ty, [0, 1], pl.clone(), bounds)), ProofSite.WordBounds)
+                    assert vdop_failed_with(vdop_run(types, f, mut pool, mut env, mode, vdop_lane(kind, bad_ty, [0, 1], pl, bounds)), ProofSite.WordBounds)
                 }
             }
         }
@@ -180,7 +180,7 @@ test "checked lane ops reject Proved and IndexMax on bad arity or degenerate vec
         for mode in modes {
             let pool = bir_pool_new()
             let env = vdop_env(5, 1)
-            assert vdop_run(types, f, mut pool, mut env, mode, vdop_lane(kind, 0, [], pl.clone(), compiler.Bounds.Checked)) is VdopOut.Unchanged
+            assert vdop_run(types, f, mut pool, mut env, mode, vdop_lane(kind, 0, [], pl, compiler.Bounds.Checked)) is VdopOut.Unchanged
         }
     }
 
@@ -428,14 +428,14 @@ test "pure lane ops flag IndexMax and skip Proved in note_inst_flags and CFG gat
     let m = vdop_pure_lane_module()
     for use_movemask in [true, false] {
         let bad = vdop_pure_lane_fn(use_movemask, compiler.Bounds.IndexMax { max: 3 })
-        let om_bad = own_memo(m.clone())
-        assert try { let _ = verify_unit_with_memo(m.clone(), bad.clone(), mut om_bad)?; false } catch {
+        let om_bad = own_memo(m)
+        assert try { let _ = verify_unit_with_memo(m, bad.clone(), mut om_bad)?; false } catch {
             BirFault { block, inst, kind, .. } => block == 0 && inst == 2 && kind is VerifyKind.Proof { site: ProofSite.LaneBounds }
         }
-        assert try { let _ = infer_and_verify_unit(m.clone(), bad.clone())?; false } catch {
+        assert try { let _ = infer_and_verify_unit(m, bad.clone())?; false } catch {
             BirFault { block, inst, kind, .. } => block == 0 && inst == 2 && kind is VerifyKind.Proof { site: ProofSite.LaneBounds }
         }
-        assert try { let _ = blood.prove.verify_proved_unit(m.types.clone(), bad)?; false } catch {
+        assert try { let _ = blood.prove.verify_proved_unit(m.types, bad)?; false } catch {
             ProofInvalid { block, inst, kind, .. } => block == 0 && inst == 2 && kind == ProofSite.LaneBounds
         }
 
@@ -444,13 +444,13 @@ test "pure lane ops flag IndexMax and skip Proved in note_inst_flags and CFG gat
         for inst in ok.blocks[0].insts { note_inst_flags(inst, mut ok_flags) }
         assert !ok_flags.has_proof_sites && !ok_flags.has_infer_sites
 
-        let om_ok = own_memo(m.clone())
+        let om_ok = own_memo(m)
         assert try {
-            let witness = verify_unit_with_memo(m.clone(), ok.clone(), mut om_ok)?
+            let witness = verify_unit_with_memo(m, ok.clone(), mut om_ok)?
             witness.certifies(ok.clone())
         } catch { BirFault { .. } => false }
-        assert try { let _ = infer_and_verify_unit(m.clone(), ok.clone())?; true } catch { BirFault { .. } => false }
-        assert try { let _ = blood.prove.verify_proved_unit(m.types.clone(), ok)?; true } catch { ProofInvalid { .. } => false }
+        assert try { let _ = infer_and_verify_unit(m, ok.clone())?; true } catch { BirFault { .. } => false }
+        assert try { let _ = blood.prove.verify_proved_unit(m.types, ok)?; true } catch { ProofInvalid { .. } => false }
     }
 }
 

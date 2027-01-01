@@ -1633,8 +1633,8 @@ test "k2 a lazy read answers show and map --sig exactly like a full open while d
         for names in queries {
             for mode in [ShowMode.Full, ShowMode.Sig] {
                 for fmt in [blood.diag.RenderFormat.Tty, blood.diag.RenderFormat.Json] {
-                    let got = k2_exec_show_many(mut lazy, names.clone(), mode, fmt)
-                    let want = k2_exec_show_many(mut full, names.clone(), mode, fmt)
+                    let got = k2_exec_show_many(mut lazy, names, mode, fmt)
+                    let want = k2_exec_show_many(mut full, names, mode, fmt)
                     assert got.code == want.code && got.text == want.text
                 }
             }
@@ -1660,8 +1660,8 @@ test "k2 a lazy read answers show and map --sig exactly like a full open while d
         let frozen_queries: Vec<Vec<str>> = [["app.a.leaf"], ["leaf"], ["app.*.leaf", "app.b.mid"]]
         for names in frozen_queries {
             for mode in [ShowMode.Full, ShowMode.Sig] {
-                let got = k2_exec_show_many(mut flazy, names.clone(), mode, .Tty)
-                assert got.code == 0u8 && got.text == k2_exec_show_many(mut ffull, names.clone(), mode, .Tty).text
+                let got = k2_exec_show_many(mut flazy, names, mode, .Tty)
+                assert got.code == 0u8 && got.text == k2_exec_show_many(mut ffull, names, mode, .Tty).text
             }
         }
         assert k2r_loaded(flazy) == 2u64

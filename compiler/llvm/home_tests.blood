@@ -921,7 +921,7 @@ test "H6: DestField homes single-use struct, tuple, and NicheWords fields direct
         let own = FnOwnership {
             slots: [],
             regs: [plain(), plain(), plain(), plain()],
-            blocks: [BlockOwnership { entry: [], dead_on_entry: [], insts: [no_io.clone(), no_io.clone(), no_io.clone(), move2.clone()] }],
+            blocks: [BlockOwnership { entry: [], dead_on_entry: [], insts: [no_io.clone(), no_io.clone(), no_io.clone(), move2] }],
         }
         let f = BirFunction {
             def: 3, always_inline: false, budget: Option.None, overflow: Option.None,
