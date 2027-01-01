@@ -32,7 +32,9 @@ test "BuildFast stamps live boot_id and rejects stale or forged all-zero boot_id
         let (_, _, linked_rec, _) = blood.emit.link_package_with_proof(plan, spec, .None, objs_dir, cc_path, cc, mut disk)?
         assert linked_rec is .Some(_)
 
-        bp_settle()
+        // BuildFast watches the source directory. Its filesystem timestamp can
+        // still be inside the wall-clock race window after a fixed delay.
+        provide { std.sys.Clock.Live } { assert kv_wait_settled("$root_key/src") }
         let cutoff = blood.drive_core.probe_cutoff()
         let proof = blood.emit.prove_native_inputs(spec, .Dev, .Executable, host, objs_dir, cc_path, cc, mut disk)
             ?? fail std.sys.io(std.sys.IoKind.Invalid, "expected native proof")
