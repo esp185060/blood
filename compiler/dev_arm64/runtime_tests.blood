@@ -492,15 +492,13 @@ test "serializes case-variant and Unicode-alias output paths on macOS" {
             assert image_lock_path(held)? == image_lock_path(waiter)?
             if aliased {
                 let lock = acquire_image_lock(held)?
-                let dir_c = dir.clone()
-                let path_c = waiter.clone()
                 let blocked = false
                 let out_ino: u64 = 0u64
                 let started = std.sync.Atomic.new<u32>(0u32)
                 let status = std.sync.Atomic.new<u32>(0u32)
                 scope {
                     let tc = fork {
-                        provide { std.os.Libc } { arm64_run_cold(dir_c, path_c, 1u8, started, status) }
+                        provide { std.os.Libc } { arm64_run_cold(dir, waiter, 1u8, started, status) }
                     }
                     arm64_wait_count(started, 1u32, 10u64)
                     blocked = started.load(std.sync.Ordering.Acquire) == 1u32 && status.load(std.sync.Ordering.Acquire) == 0u32

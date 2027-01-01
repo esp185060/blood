@@ -143,7 +143,6 @@ priv fn vdop_lane(
 test "checked lane ops reject Proved and IndexMax on bad arity or degenerate vector types" {
     let types = vdop_types()
     let f = vdop_fn([vdop_slot(0, 5)], [5, 4, 7, 7, 3])
-    let whole = Option<compiler.BirPlace>.Some(compiler.BirPlace { root: 0, projections: [] })
     let mem_kinds: Vec<compiler.LaneOpKind> = [
         compiler.LaneOpKind.Load,
         compiler.LaneOpKind.LoadSlice,
@@ -155,7 +154,7 @@ test "checked lane ops reject Proved and IndexMax on bad arity or degenerate vec
     let modes: Vec<Mode> = [Mode.Check, Mode.Infer]
 
     for kind in mem_kinds {
-        let pl = if kind.stores_place() { whole.clone() } else { Option<compiler.BirPlace>.None }
+        let pl = if kind.stores_place() { Option<compiler.BirPlace>.Some(compiler.BirPlace { root: 0, projections: [] }) } else { Option<compiler.BirPlace>.None }
         for bounds in claims {
             for mode in modes {
                 // Wrong arity (0 and 1 args instead of 2) with a valid vector type.
@@ -208,8 +207,6 @@ test "checked lane ops reject Proved and IndexMax on bad arity or degenerate vec
 test "checked lane ops accept proved bounds and upgrade in Infer while rejecting off by one" {
     let types = vdop_types()
     let f = vdop_fn([vdop_slot(0, 5), vdop_slot(1, 6)], [5, 6, 4, 7, 7, 3])
-    let p_u8 = Option<compiler.BirPlace>.Some(compiler.BirPlace { root: 0, projections: [] })
-    let p_u32 = Option<compiler.BirPlace>.Some(compiler.BirPlace { root: 1, projections: [] })
 
     // Load u8x16: 16 bytes OK at offset 0, 15 bytes rejected.
     let cases_load: Vec<(compiler.LaneOpKind, u32, u32, u64)> = [
@@ -236,7 +233,7 @@ test "checked lane ops accept proved bounds and upgrade in Infer while rejecting
         (compiler.LaneOpKind.StoreSlice, 8, 1, 4),
     ]
     for (kind, vec_ty, slot_id, need) in cases_store {
-        let pl = if slot_id == 0 { p_u8.clone() } else { p_u32.clone() }
+        let pl = if slot_id == 0 { Option<compiler.BirPlace>.Some(compiler.BirPlace { root: 0, projections: [] }) } else { Option<compiler.BirPlace>.Some(compiler.BirPlace { root: 1, projections: [] }) }
         let p_ok = bir_pool_new(); let e_ok = vdop_env(6, 2)
         vdop_set_slot_len(mut p_ok, mut e_ok, slot_id, need)
         vdop_set_u64(mut p_ok, mut e_ok, 2, 0)

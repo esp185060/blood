@@ -36,7 +36,7 @@ test "ELF CDylib and Dylib emit -shared-libsan while executables and non-ELF sha
             let args = link_sanitizer_args_for(plan.clone(), s)
             assert args == [flag.clone(), "-shared-libsan"]
             let argv = link_argv(plan, LinkInputs {}, "r.rsp", "r.tmp", LinkLld.Versioned { ver: 23 })
-            assert argv.contains(flag.clone()) && argv.contains("-shared-libsan") && !argv.contains("-Wl,-s")
+            assert argv.contains(flag) && argv.contains("-shared-libsan") && !argv.contains("-Wl,-s")
         }
         let elf_cdylib_argv = link_argv(
             LinkPlan { objects: ["/o/a.o"], out_path: "out/libm.so", kind: LinkKind.CDylib, target: LINUX_X64, purpose: EmitPurpose.Release, knobs: knobs.clone() },
@@ -102,7 +102,7 @@ test "link_knobs_for_driver preserves sanitizer for cc drivers on macOS and Linu
             assert eff.lto is LtoMode.Off && eff.pgo is PgoMode.Off && !eff.tls_gnu2 && eff.emit_relocs && eff.sanitizer == s
             let plan = LinkPlan { objects: ["/o/a.o"], out_path: "out/app", kind, target: MACOS_ARM64, purpose: EmitPurpose.Release, knobs: eff }
             let argv = link_argv(plan.clone(), LinkInputs {}, "r.rsp", "r.tmp", LinkLld.Absent)
-            assert argv.contains(flag.clone()) && !argv.contains("-Wl,-x")
+            assert argv.contains(flag) && !argv.contains("-Wl,-x")
             assert darwin_direct_ld_argv(p1c_darwin_tc(), plan, LinkInputs {}, "r.filelist", "r.tmp", "r.rsp.ver") is Option.None
         }
         // Linux cc and /usr/bin/cc for Executable and CDylib.
@@ -114,7 +114,7 @@ test "link_knobs_for_driver preserves sanitizer for cc drivers on macOS and Linu
                 assert eff.lto is LtoMode.Off && eff.pgo is PgoMode.Off && !eff.tls_gnu2 && eff.emit_relocs && eff.sanitizer == s
                 let plan = LinkPlan { objects: ["/o/a.o"], out_path: "out/app", kind, target: LINUX_X64, purpose: EmitPurpose.Release, knobs: eff }
                 let argv = link_argv(plan, LinkInputs {}, "r.rsp", "r.tmp", LinkLld.Absent)
-                assert argv.contains(flag.clone())
+                assert argv.contains(flag)
             }
         }
     }
