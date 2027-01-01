@@ -212,7 +212,11 @@ priv fn crash_driver_ir() -> str {
     out.push("define i64 @nonleaf_segv(ptr %p, i32 %flag) noinline #0 {\nentry:\n  %c = icmp eq i32 %flag, 99\n  br i1 %c, label %never, label %boom\nnever:\n  %z = call i32 @raise(i32 0)\n  ret i64 0\nboom:\n  %v = load volatile i64, ptr %p, align 8\n  ret i64 %v\n}\n")
     out.push("define i64 @mid_segv(ptr %p) noinline #0 {\nentry:\n  %v = notail call i64 @nonleaf_segv(ptr %p, i32 0)\n  %r = add i64 %v, 1\n  ret i64 %r\n}\n")
     out.push("define i64 @outer_segv(ptr %p) noinline #0 {\nentry:\n  %v = notail call i64 @mid_segv(ptr %p)\n  %r = add i64 %v, 1\n  ret i64 %r\n}\n")
-    out.push("define i64 @do_abrt() noinline #0 {\nentry:\n  %r = call i32 @raise(i32 6)\n  %x = sext i32 %r to i64\n  ret i64 %x\n}\n")
+    // This driver is single-threaded. Deliver the same SIGABRT without walking through
+    // pthread_kill inside libc raise, which can reuse the frame pointer as a scratch register.
+    out.push("declare i32 @getpid() nounwind\ndeclare i32 @kill(i32, i32) nounwind\n")
+    out.push("define internal i32 @signal_self() noinline #0 {\nentry:\n  %pid = call i32 @getpid()\n  %r = notail call i32 @kill(i32 %pid, i32 6)\n  ret i32 %r\n}\n")
+    out.push("define i64 @do_abrt() noinline #0 {\nentry:\n  %r = notail call i32 @signal_self()\n  %x = sext i32 %r to i64\n  ret i64 %x\n}\n")
     out.push("define i64 @outer_abrt() noinline #0 {\nentry:\n  %v = notail call i64 @do_abrt()\n  %r = add i64 %v, 1\n  ret i64 %r\n}\n")
     out.push("define i64 @do_trap_inst() noinline #0 {\nentry:\n  call void @llvm.trap()\n  unreachable\n}\n")
     out.push("define i64 @outer_trap_inst() noinline #0 {\nentry:\n  %v = notail call i64 @do_trap_inst()\n  %r = add i64 %v, 1\n  ret i64 %r\n}\n")
