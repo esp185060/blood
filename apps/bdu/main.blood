@@ -210,6 +210,19 @@ priv fn normalize_short_eq_raw(spec: cli.Spec, raw_args: [std.bytes.Bytes]) -> V
     out
 }
 
+// The public parser reports both information requests as Fault.Help. Only the executable
+// needs the script, so resolve the original request on this cold path with the same grammar.
+priv fn help_response(raw_args: [std.bytes.Bytes]) -> str {
+    let spec = command_spec()
+    let norm = normalize_short_eq_raw(spec, raw_args)
+    try {
+        let _ = cli.matches_bytes(move spec, norm.view_of())?
+        usage_text()
+    } catch {
+        cli.Usage { kind, message, .. } => if kind is .Completion { message } else { usage_text() },
+    }
+}
+
 pub fn parse_raw_args(raw_args: [std.bytes.Bytes]) -> AppOpts fails { Fault, BadSize } {
     let spec: cli.Spec = command_spec()
     validate_raw_non_path_args(spec, raw_args)?
@@ -690,7 +703,7 @@ pub fn main() -> u8 {
         let outcome: MainExit = try {
             MainExit.Code { code: run_with_raw_args(raw_args)? }
         } catch {
-            Fault.Help => write_info_out(usage_text()),
+            Fault.Help => write_info_out(help_response(raw_args.view_of())),
             Fault.Version => write_info_out("$VERSION\n"),
             Fault.Usage => { std.sys.Stdio.eprintln("bdu: invalid arguments; try `bdu --help`"); MainExit.Code { code: 2u8 } },
             Fault.UsageNamed { message } => { std.sys.Stdio.eprintln(message.trim()); MainExit.Code { code: 2u8 } },

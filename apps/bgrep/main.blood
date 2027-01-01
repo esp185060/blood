@@ -476,9 +476,20 @@ priv fn run_with_args(argv: [str], raw_words: Vec<std.bytes.Bytes>) -> RunResult
 }
 
 priv fn run_with_raw_args(raw_words: Vec<std.bytes.Bytes>) -> RunResult needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, std.os.Libc, std.tasks.Tasks, std.sys.Process, walk.DarwinBulkSys, std.sys.Clock } fails { Fault, std.sys.IoError, Malformed, std.os.Errno, regex.Refused, NotFound } {
+    let completion: Option<str> = .None
+    run_with_info(raw_words, mut completion)?
+}
+
+priv fn run_with_info(raw_words: Vec<std.bytes.Bytes>, mut completion: Option<str>) -> RunResult needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, std.os.Libc, std.tasks.Tasks, std.sys.Process, walk.DarwinBulkSys, std.sys.Clock } fails { Fault, std.sys.IoError, Malformed, std.os.Errno, regex.Refused, NotFound } {
     check_argv_utf8_cli(raw_words.view_of(), std.os.target_os())?
     let eff_argv: Vec<std.bytes.Bytes> = expand_config_argv_bytes(raw_words.view_of())
-    let opts: Options = parse_argv_bytes(eff_argv.view_of())?
+    let opts: Options = try { parse_argv_bytes(eff_argv.view_of())? } catch {
+        Fault.Help => {
+            completion = completion_for_help(eff_argv.view_of())
+            fail Fault.Help
+        },
+        other => fail other,
+    }
     let used_stdin_patterns: bool = if opts.pattern_files.len() > 0 { load_pattern_files(mut opts)? } else { false }
     if !(opts.mode is .Files) && (budget_spent(opts.limit) || (opts.patterns.len() == 0 && opts.pattern_files.len() > 0 && !opts.invert)) {
         return RunResult { matched: false, had_error: false, quiet: opts.quiet }
@@ -650,7 +661,7 @@ priv enum MainExit { Code { code: u8 }, BrokenPipe }
 priv fn write_info_line(text: str) -> MainExit needs { std.sys.Stdio, std.os.Libc } {
     let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(text.len + 1)
     out.push_str(text)
-    out.push_byte(NL)
+    if !text.ends_with("\n") { out.push_byte(NL) }
     try { flush(mut out)?; MainExit.Code { code: 0u8 } } catch {
         std.os.Errno { code } => if code == std.os.EPIPE {
             MainExit.BrokenPipe
@@ -680,10 +691,11 @@ pub fn main() -> u8 {
             std.os.Errno { .. } => .None,
         }
         let raw_args: Vec<std.bytes.Bytes> = std.os.args_bytes()
+        let completion: Option<str> = .None
         let outcome: MainExit = try {
-            MainExit.Code { code: exit_code_for(run_with_raw_args(raw_args)?) }
+            MainExit.Code { code: exit_code_for(run_with_info(raw_args, mut completion)?) }
         } catch {
-            Fault.Help => write_info_line(help_text()),
+            Fault.Help => write_info_line(completion ?? help_text()),
             Fault.Version => write_info_line(VERSION_TEXT),
             Fault.TypeList => {
                 let eff_argv: Vec<std.bytes.Bytes> = expand_config_argv_bytes(raw_args.view_of())

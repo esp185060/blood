@@ -1,5 +1,13 @@
 namespace bfd
 
+test "bfd passes the requested completion script to its output handler" {
+    let script: str = try { let _: Options = parse(["--completions=bash"])?; "" } catch {
+        Fault.Completion { script } => script,
+        other => fail other,
+    }
+    assert script.contains("complete ") && script.contains("bfd")
+}
+
 pub fn ext_ok(exts: Vec<str>, leaf: str) -> bool {
     ext_ok_bytes(exts, [], leaf)
 }
@@ -8,7 +16,7 @@ pub fn complains(args: Vec<str>) -> bool {
     try { let _: Options = parse(args)?; false } catch {
         Fault.Usage => true,
         Fault.Message { .. } => true,
-        Fault.Help | Fault.Version | Fault.NeedsFullPath => false,
+        Fault.Help | Fault.Completion { .. } | Fault.Version | Fault.NeedsFullPath => false,
     }
 }
 
@@ -563,7 +571,7 @@ test "quiet conflicts with --max-results while preserving -q -1" {
 
     let conflict_msg: Option<str> = try { let _ = parse(["-q", "--max-results", "1", "x"])?; .None } catch {
         Fault.Message { text } => .Some(text),
-        Fault.Usage | Fault.Help | Fault.Version | Fault.NeedsFullPath => .None,
+        Fault.Usage | Fault.Help | Fault.Completion { .. } | Fault.Version | Fault.NeedsFullPath => .None,
     }
     match conflict_msg {
         .Some(t) => assert t == "the argument '--quiet' cannot be used with '--max-results'",
@@ -1258,7 +1266,7 @@ test "win_open_path_bytes normalizes relative paths for Windows >MAX_PATH auto-p
 test "--strip-cwd-prefix with explicit PATH and -x with caps emit named Fault.Message" {
     let msg1: Option<str> = try { let _ = parse(["--strip-cwd-prefix=always", "x", "."])?; .None } catch {
         Fault.Message { text } => .Some(text),
-        Fault.Usage | Fault.Help | Fault.Version | Fault.NeedsFullPath => .None,
+        Fault.Usage | Fault.Help | Fault.Completion { .. } | Fault.Version | Fault.NeedsFullPath => .None,
     }
     match msg1 {
         .Some(t) => assert t.contains("--strip-cwd-prefix"),
@@ -1266,7 +1274,7 @@ test "--strip-cwd-prefix with explicit PATH and -x with caps emit named Fault.Me
     }
     let msg2: Option<str> = try { let _ = parse(["-1", "-x", "echo"])?; .None } catch {
         Fault.Message { text } => .Some(text),
-        Fault.Usage | Fault.Help | Fault.Version | Fault.NeedsFullPath => .None,
+        Fault.Usage | Fault.Help | Fault.Completion { .. } | Fault.Version | Fault.NeedsFullPath => .None,
     }
     match msg2 {
         .Some(t) => assert t.contains("--exec"),
@@ -1874,7 +1882,7 @@ test "prune rejects size and exact-depth while permitting type and independent d
 
     let size_msg: Option<str> = try { let _ = parse(["--prune", "-S", "+1b"])?; .None } catch {
         Fault.Message { text } => .Some(text),
-        Fault.Usage | Fault.Help | Fault.Version | Fault.NeedsFullPath => .None,
+        Fault.Usage | Fault.Help | Fault.Completion { .. } | Fault.Version | Fault.NeedsFullPath => .None,
     }
     match size_msg {
         .Some(t) => assert t == "the argument '--prune' cannot be used with '--size'",
@@ -1882,7 +1890,7 @@ test "prune rejects size and exact-depth while permitting type and independent d
     }
     let size_rev_msg: Option<str> = try { let _ = parse(["-S+1b", "--prune"])?; .None } catch {
         Fault.Message { text } => .Some(text),
-        Fault.Usage | Fault.Help | Fault.Version | Fault.NeedsFullPath => .None,
+        Fault.Usage | Fault.Help | Fault.Completion { .. } | Fault.Version | Fault.NeedsFullPath => .None,
     }
     match size_rev_msg {
         .Some(t) => assert t == "the argument '--prune' cannot be used with '--size'",
@@ -1890,7 +1898,7 @@ test "prune rejects size and exact-depth while permitting type and independent d
     }
     let depth_msg: Option<str> = try { let _ = parse(["--prune", "--exact-depth", "1"])?; .None } catch {
         Fault.Message { text } => .Some(text),
-        Fault.Usage | Fault.Help | Fault.Version | Fault.NeedsFullPath => .None,
+        Fault.Usage | Fault.Help | Fault.Completion { .. } | Fault.Version | Fault.NeedsFullPath => .None,
     }
     match depth_msg {
         .Some(t) => assert t == "the argument '--prune' cannot be used with '--exact-depth'",
@@ -1898,7 +1906,7 @@ test "prune rejects size and exact-depth while permitting type and independent d
     }
     let depth_rev_msg: Option<str> = try { let _ = parse(["--exact-depth=0", "--prune"])?; .None } catch {
         Fault.Message { text } => .Some(text),
-        Fault.Usage | Fault.Help | Fault.Version | Fault.NeedsFullPath => .None,
+        Fault.Usage | Fault.Help | Fault.Completion { .. } | Fault.Version | Fault.NeedsFullPath => .None,
     }
     match depth_rev_msg {
         .Some(t) => assert t == "the argument '--prune' cannot be used with '--exact-depth'",

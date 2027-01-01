@@ -1338,3 +1338,11 @@ test "threshold keeps binary K under --si and bare -B keeps its output suffix" {
         assert std.sys.Stdio.Capture.stdout_text()? == "1\t$f4096\n"
     }
 }
+
+test "bdu distinguishes help from completion at the command boundary" {
+    let raw = raw_of(["--completions", "bash"])
+    let script = help_response(raw.view_of())
+    assert script.contains("complete ") && script.contains("bdu")
+    assert help_response(raw_of(["--help"]).view_of()) == usage_text()
+    assert help_response(raw_of(["--", "--completions=bash"]).view_of()) == usage_text()
+}

@@ -10,6 +10,8 @@
 //   `cdylib` builds and prefixed only the `--emit-header` include guard while
 //   leaving runtime exports unprefixed. Drop `--rt-prefix` (or pass `blood`)
 //   when targeting WebAssembly.
+// - bdu, bfd, bgrep: --completions now writes the selected shell script.
+//   Use --help for the command summary.
 // - `pub impl`, `@derive pub impl`, and `pub` on `impl` methods or `layer`
 //   operations are now rejected with `syntax_error` (joining `priv` on `impl`
 //   methods and `layer` operations, including `@intrinsic` `impl` signatures).

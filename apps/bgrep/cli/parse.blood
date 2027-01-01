@@ -425,19 +425,27 @@ priv fn map_cli_usage_bytes(raw_argv: [std.bytes.Bytes], u: cli.Usage) -> Fault 
     }
 }
 
-/// Whether `raw_argv` short-circuits to help or version output without loading a config file.
-priv fn argv_requests_help_or_version_bytes(raw_argv: [std.bytes.Bytes]) -> bool {
+priv fn usage_for_argv(raw_argv: [std.bytes.Bytes]) -> Option<cli.Usage> {
     let normalized = normalize_short_eq_bytes(raw_argv)
     let spec = cli_spec()
     try {
         let _ = cli.matches_bytes(move spec, normalized.view_of())?
-        false
+        .None
     } catch {
-        cli.Usage { kind, .. } => match kind {
-            .Help | .Version => true,
-            .Completion | .Error => false,
-        },
+        u => .Some(u),
     }
+}
+
+// Reuse the expanded arguments on Fault.Help without reading the config a second time.
+priv fn completion_for_help(raw_argv: [std.bytes.Bytes]) -> Option<str> {
+    let .Some(u) = usage_for_argv(raw_argv) else { return .None }
+    if u.kind is .Completion { .Some(u.message) } else { .None }
+}
+
+/// Whether `raw_argv` short-circuits to help or version output without loading a config file.
+priv fn argv_requests_help_or_version_bytes(raw_argv: [std.bytes.Bytes]) -> bool {
+    let .Some(u) = usage_for_argv(raw_argv) else { return false }
+    u.kind is .Help || u.kind is .Version
 }
 
 pub fn expand_config_argv_bytes(raw_argv: [std.bytes.Bytes]) -> Vec<std.bytes.Bytes> needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } {
