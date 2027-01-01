@@ -1025,7 +1025,13 @@ static void start_peer(Peer *p, pthread_t *th) {
     assert(pthread_create(th, NULL, peer_main, p) == 0);
 }
 
-static void stop_peer(Peer *p, pthread_t th) {
+static void stop_peer(Peer *p, pthread_t th, LinuxShell *s) {
+    // A roundtrip can return on callback.done while the peer is still sending delete_id.
+    // Drain preceding requests and wait for both writes before disconnecting the client.
+    assert(wl_display_roundtrip(s->wl_dpy) >= 0);
+    pthread_mutex_lock(&p->mu);
+    pthread_mutex_unlock(&p->mu);
+    teardown_wayland(s);
     assert(pthread_join(th, NULL) == 0);
     close(p->fd);
     pthread_mutex_destroy(&p->mu);
@@ -1233,8 +1239,7 @@ static void test_fractional_full(void) {
     assert(s.configured && s.wl_vp_w == 800 && s.wl_vp_h == 600 && s.wl_scale_pending);
     assert(p.last_vp_w == 800 && p.last_vp_h == 600);
 
-    teardown_wayland(&s);
-    stop_peer(&p, th);
+    stop_peer(&p, th, &s);
     pthread_mutex_destroy(&s.mu);
 }
 
@@ -1252,8 +1257,7 @@ static void test_partial_globals(bool adv_vp, bool adv_fm) {
     assert((s.wl_viewporter != NULL) == adv_vp && (s.wl_frac_mgr != NULL) == adv_fm);
     assert(!s.wl_viewport && !s.wl_frac_scale && p.get_vp_n == 0u && p.get_fs_n == 0u);
     assert(near_f(s.scale, 2.0f) && s.wl_buffer_scale == 2 && s.wl_frac_scale_120 == 0u);
-    teardown_wayland(&s);
-    stop_peer(&p, th);
+    stop_peer(&p, th, &s);
     pthread_mutex_destroy(&s.mu);
 }
 
@@ -1273,8 +1277,7 @@ static void test_late_same_numeric_frac(void) {
     assert(s.wl_frac_scale_120 == 240u && s.wl_buffer_scale == 1 && p.last_bs == 1);
     assert(p.last_vp_w == 800 && p.last_vp_h == 600 && s.repaint_pending);
     assert(g_gpu_pw == 1600u && g_gpu_ph == 1200u && near_f(effective_scale(&s), 2.0f));
-    teardown_wayland(&s);
-    stop_peer(&p, th);
+    stop_peer(&p, th, &s);
     pthread_mutex_destroy(&s.mu);
 }
 
@@ -1347,8 +1350,7 @@ static void test_v6_and_output_fallback(void) {
     assert(wl_display_roundtrip(s.wl_dpy) >= 0 && near_f(s.scale, 4.0f) && s.wl_buffer_scale == 4);
     assert(blood_ui_window_display(h, &dm, 1u) == 1u && near_f(dm.scale, 4.0f));
 #endif
-    teardown_wayland(&s);
-    stop_peer(&p, th);
+    stop_peer(&p, th, &s);
     pthread_mutex_destroy(&s.mu);
 }
 
