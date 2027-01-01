@@ -394,12 +394,6 @@ priv fn heap_put_view(mut h: Heap, move view: PreparedView, billed: u64) -> Val 
     out
 }
 
-/// Unbilled view constructor for pre-run setup and tests; VM ops call `heap_reserve_view`.
-pub fn heap_view(mut h: Heap, buffer: Val, start: u64, len: u64) -> Val fails { Gap } {
-    let view = heap_view_entry(h, buffer, start, len)?
-    heap_put_view(mut h, move view, 0)
-}
-
 /// Reserves `DIFF_CELL_BYTES` (0 native allocs) before appending a `HeapEntry.View` cell.
 priv fn heap_reserve_view(mut h: Heap, buffer: Val, start: u64, len: u64, mut clk: EvalClock, f: EvalFrame) -> Val fails { Trap, Gap } {
     let view = heap_view_entry(h, buffer, start, len)?

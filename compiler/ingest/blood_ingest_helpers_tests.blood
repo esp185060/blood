@@ -1,0 +1,7 @@
+/// Test helpers for blood.ingest. Loaded only with the test batch.
+namespace blood.ingest;
+
+/// Decode and validate a `Kind.SlotForm` payload produced by `slot_form_encode`.
+/// Contract: fails `Corrupt` if `bytes.len() < 5`, magic/version mismatch, malformed/trailing
+/// pack bytes, or any `u.slot.to_u64() >= sf.slots.len()`.
+pub fn slot_form_decode(bytes: Vec<u8>) -> SlotForm fails { blood.drive_core.Corrupt } { slot_form_decode_view(bytes.view_of())? }

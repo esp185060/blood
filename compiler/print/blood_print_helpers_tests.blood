@@ -1,0 +1,10 @@
+/// Test helpers for blood.print. Loaded only with the test batch.
+namespace blood.print;
+
+/// Print `d` with `p`'s names. A node the printer does not know yet fails Unsupported at that
+/// node (Site.Expr for an expression), never a guessed text.
+pub fn print(d: blood.Def, p: blood.Presentation) -> blood.Printed fails { blood.Unsupported } {
+    let spans = Vec.filled(d.exprs.len(), blood.TextSpan { lo: 0, hi: 0 })
+    let o = Out { text: "", indent: 0, spans, names: LocalNames { sealed: true } }
+    print_def(d, p, move o)?
+}

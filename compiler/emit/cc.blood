@@ -124,21 +124,6 @@ priv fn cc_target_flags_for_kind_resolved(purpose: blood.drive_core.EmitPurpose,
     out
 }
 
-/// The final target flags of one `CcIdentity` for a `kind` build: the pure purpose/target/CPU/LTO
-/// set, the `pgo` switches (`cc_pgo_mode_for` already gated them to native Clang Release), the
-/// Apple SDK sysroot when the target needs one (so two Xcode selections never share an object
-/// key), and `-mtls-dialect=gnu2` for a Linux musl x86_64 `--cdylib` on Clang 19+.
-pub fn cc_target_flags_for_kind(purpose: blood.drive_core.EmitPurpose, target: str, cpu_override: str, lto: blood.drive_core.LtoMode, pgo: blood.drive_core.PgoMode, kind: blood.drive_core.LinkKind) -> Vec<str> needs { std.os.Libc } {
-    let supported = cc_tls_gnu2_needed(kind, target) && (blood.drive_core.probe_clang_major(blood.drive_core.cc_program()) ?? 0u64) >= 19u64
-    cc_target_flags_for_kind_resolved(purpose, target, ResolvedCpu.Override { value: cpu_override.clone() }, lto, pgo, kind, supported)
-}
-
-/// [[cc_target_flags_for_kind]] with an explicit Clang version string, so a caller holding a
-/// probed identity keys the same flags without another probe and tests pin Clang 18 vs 19.
-pub fn cc_target_flags_for_kind_with_version(purpose: blood.drive_core.EmitPurpose, target: str, cpu_override: str, lto: blood.drive_core.LtoMode, pgo: blood.drive_core.PgoMode, kind: blood.drive_core.LinkKind, clang_version: str) -> Vec<str> needs { std.os.Libc } {
-    cc_target_flags_for_kind_resolved(purpose, target, ResolvedCpu.Override { value: cpu_override.clone() }, lto, pgo, kind, cc_tls_gnu2_supported_version(clang_version))
-}
-
 /// The `CcIdentity` for one `clang --version` + `clang -dumpmachine` probe. Pure so the Xcode and
 /// Command Line Tools outputs can be compared without spawning either compiler.
 priv fn cc_identity_probed(version_raw: str, target_raw: str, purpose: blood.drive_core.EmitPurpose, cpu_override: str, lto: blood.drive_core.LtoMode) -> CcIdentity {

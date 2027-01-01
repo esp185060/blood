@@ -64,10 +64,6 @@ pub fn ResidentState.new() -> ResidentState {
     ResidentState {}
 }
 
-pub fn ResidentState.stats(state: ResidentState) -> ResidentStats {
-    state.stats
-}
-
 priv fn resident_state_has_cache(state: ResidentState, cache_dir: str, index: IndexKind) -> bool {
     let keys = state.caches.keys_view()
     let vals = state.caches.values_view()

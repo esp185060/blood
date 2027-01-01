@@ -121,12 +121,6 @@ priv fn const_text_at_row(m: BirModule, row: u64) -> Option<str> {
     Option<str>.None
 }
 
-pub fn static_const_text(m: BirModule, key: u32) -> Option<str> {
-    let row = const_row_scan(m, key) ?? return Option<str>.None
-    let text = const_text_at_row(m, row) ?? return Option<str>.None
-    if const_trap(m) is .None { Option<str>.Some(text) } else { Option<str>.None }
-}
-
 pub fn static_const_text_in(m: BirModule, index: ConstIndex, key: u32) -> Option<str> {
     if index.trap is Option.Some { return Option<str>.None }
     let row = const_row(index, key) ?? return Option<str>.None

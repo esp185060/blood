@@ -1036,10 +1036,6 @@ pub fn Sigs.shell(s: Sigs, row: u64) -> Option<ShellValue> {
 /// out from nothing starts here, so no row table can be half-made.
 pub fn Sigs.empty() -> Sigs { Sigs { slot: [], defs: [], sigs: [], edges: [] } }
 
-/// How many rows the def, sig, edge and lineage tables hold, read from `defs` (the table every
-/// row walk bounds first).
-pub fn Sigs.len(s: Sigs) -> u64 { s.defs.len() }
-
 
 /// Add one row - its definition, source lineage, signature and slot edges - across all four
 /// tables in one place, and return its index. The only way a row is added: a def pushed

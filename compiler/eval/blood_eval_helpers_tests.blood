@@ -1,0 +1,42 @@
+/// Test helpers for blood.eval. Loaded only with the test batch.
+namespace blood.eval;
+
+pub fn eval_run(m: compiler.BirModule, entry: u32, args: Vec<Val>, mut h: Heap, move how: EvalRun) -> EvalAnswer fails { Trap, Gap } {
+    let index = eval_callees(m); eval_run_indexed(m, index, entry, args, mut h, move how)?
+}
+
+pub fn test_index(m: compiler.BirModule) -> TestIndex { test_index_gapped(m, []) }
+
+/// Run test case `idx` over `ix`, the index already built for `m`, whose `ByteCode` keeps what this case lowers.
+pub fn eval_test_case_in(m: compiler.BirModule, mut ix: TestIndex, idx: u64, words: Vec<u64>, budget: Budget, target_os: Option<u8>) -> TestVerdict {
+    let entry = ix.entry ?? return .Gap("test module has no dispatch entry")
+    let cap = TraceCapture { tape: eval_default_case_tape(m, ix.callees, entry, idx, words) }
+    eval_test_case_taped(m, mut ix, idx, words, budget, target_os, mut cap)
+}
+
+/// A fresh deadline per dispatch; zero is unbounded, matching the native test runner.
+pub fn eval_test_case_timed(m: compiler.BirModule, mut ix: TestIndex, idx: u64, words: Vec<u64>, budget: Budget, target_os: Option<u8>, limit_ms: u64) -> TimedTestVerdict {
+    let cap = TraceCapture {}
+    let cov = EdgeCoverage {}
+    eval_timed_dispatch(m, mut ix, idx, words, budget, target_os, mut cap, mut cov, limit_ms, .Standard, "test module has no dispatch entry")
+}
+
+/// Unbilled pre-run materializer for tests.
+/// Copies `c` once because it is borrowed; use `heap_put_move` when transferring ownership.
+pub fn heap_put(mut h: Heap, c: Cell) -> Val { heap_own_raw(mut h, move c.clone()) }
+
+/// Unbilled empty buffer allocator for pre-run setup and tests.
+pub fn heap_alloc_empty_buf(mut h: Heap) -> Val { heap_alloc_empty_buf_billed(mut h, 0) }
+
+/// Unbilled view constructor for pre-run setup and tests; VM ops call `heap_reserve_view`.
+pub fn heap_view(mut h: Heap, buffer: Val, start: u64, len: u64) -> Val fails { Gap } {
+    let view = heap_view_entry(h, buffer, start, len)?
+    heap_put_view(mut h, move view, 0)
+}
+
+/// The running fiber's entry returned: its stack closure's `mut` captures go back to the frame that
+/// made it, and whoever joins it is ready.
+pub fn fiber_finish(m: compiler.BirModule, mut fib: Fibers, f: EvalFrame, mut h: Heap, mut clk: EvalClock) fails { Trap, Gap } {
+    let child = f.clone()
+    fiber_finish_in(m, mut fib, mut child, mut h, mut clk)?
+}

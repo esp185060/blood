@@ -250,102 +250,6 @@ priv fn watched_dot_entry(
     .None
 }
 
-/// Build a `BytesToVec` planner by looking up each canonical symbol and its `std.Vec.*`
-/// destination in the staged workspace. Present `std.bytes.Bytes.*` companions whose `std.Vec.*`
-/// destination is absent fail closed in `plan_file` (both qualified and open dot-call forms).
-pub fn BytesToVec.new(
-    move vec_impl_traits: Set<blood.Hash>,
-    move cli_derived_types: Set<blood.Hash>,
-    lookup: str -> Option<blood.Hash>,
-) -> BytesToVec {
-    let by_hash = Map.with_capacity<blood.Hash, u64>(BYTES_TO_VEC_SYMBOLS.len())
-    let missing_dests = Set.new<str>()
-    let checked_dests = Set.new<str>()
-    let vec_generic_ctors = Set.new<blood.Hash>()
-    let has_vec_new = false
-    let bytes_type: Option<blood.Hash> = .None
-    for i in 0..BYTES_TO_VEC_SYMBOLS.len() {
-        let (full, action, target) = BYTES_TO_VEC_SYMBOLS[i]
-        let dest_hash: Option<blood.Hash> = if target != "" && (action is .GenericCtor) {
-            lookup("std.Vec.$target")
-        } else { .None }
-        if dest_hash is .Some(vh) {
-            let _ = vec_generic_ctors.insert(vh)
-            if target == "new" { has_vec_new = true }
-        }
-        if lookup(full) is .Some(h) {
-            if action is .BytesType { bytes_type = .Some(h) }
-            by_hash.insert(h, i)
-            if target != "" && checked_dests.insert(target.clone()) {
-                let present = if action is .GenericCtor { dest_hash is .Some } else { lookup("std.Vec.$target") is .Some }
-                if !present { let _ = missing_dests.insert(target.clone()) }
-            }
-        }
-    }
-    for name in EXTRA_GENERIC_VEC_CTORS {
-        if lookup(name) is .Some(vh) { let _ = vec_generic_ctors.insert(vh) }
-    }
-    let string_pool_type = lookup("std.ffi.StringPool")
-    let cli_derive_traits = Set.new<blood.Hash>()
-    for name in CLI_DERIVE_NAMES {
-        if lookup(name) is .Some(h) { let _ = cli_derive_traits.insert(h) }
-    }
-    let cli_value_trait = lookup(CLI_VALUE_NAME)
-    BytesToVec {
-        by_hash, bytes_type, string_pool_type,
-        cli_derive_traits, cli_value_trait, cli_derived_types, vec_impl_traits,
-        vec_generic_ctors, has_vec_new, missing_dests,
-    }
-}
-
-/// Fast substring prefilter with zero false negatives for `planner.plan_file`, including absent
-/// same-name `std.Vec.*` destinations and `\u{...}`/`\xNN`-escaped string or byte-string literals.
-pub fn BytesToVec.may_match(planner: BytesToVec, text: str) -> bool {
-    for needle in STATIC_NEEDLES {
-        if text.contains(needle) { return true }
-    }
-    for (full, action, _) in BYTES_TO_VEC_SYMBOLS {
-        if symbol_dot_rule(action) is .None { continue }
-        if text.contains(full[symbol_leaf_start(full)..full.len()]) { return true }
-    }
-    for missing in planner.missing_dests.items_view() {
-        if text.contains(missing) { return true }
-    }
-    false
-}
-
-/// Whether `full_name` names `cli.Value`.
-pub fn BytesToVec.is_cli_value_name(full_name: str) -> bool {
-    full_name == CLI_VALUE_NAME
-}
-
-/// Whether `full_name` names a CLI derive trait (`cli.Command` or `cli.Value`).
-pub fn BytesToVec.is_cli_derive_name(full_name: str) -> bool {
-    for name in CLI_DERIVE_NAMES {
-        if name == full_name { return true }
-    }
-    false
-}
-
-/// Whether `member` is a receiver dot-call or leading-dot companion name that requires
-/// type-checked callee resolution for `planner` (including absent `std.Vec.*` destinations).
-pub fn BytesToVec.is_watched_member(planner: BytesToVec, member: str) -> bool {
-    watched_dot_entry(planner, member) is .Some
-}
-
-/// Classify a resolved full callee name into a `BytesToVec.DotTarget` for `planner`.
-pub fn BytesToVec.dot_target(planner: BytesToVec, full_name: str) -> BytesToVec.DotTarget {
-    for (full, action, target) in BYTES_TO_VEC_SYMBOLS {
-        if full == full_name {
-            return match symbol_dot_rule_for(planner, action, target) {
-                .Some((_, dt)) => dt
-                .None => .Other
-            }
-        }
-    }
-    .Other
-}
-
 priv fn is_owned_declaration_name(full: str) -> bool {
     full == "std.bytes.Bytes" || full == "std.bytes.set_byte" || full.starts_with("std.bytes.Bytes.")
 }
@@ -376,85 +280,6 @@ priv struct PlanState {
 
 priv fn PlanState.block(mut st: PlanState, at: u64, symbol: str, message: str) {
     st.blocked.push(Migration.Note { at: .Some(at), symbol: symbol.clone(), message: message.clone() })
-}
-
-/// Plan unverified `bytes-to-vec` candidate edits for one file.
-///
-/// Blocks declaration-level `cli.Value` sites (`@derive(cli.Command)` fields/params,
-/// `T: cli.Value = Bytes` defaults, `impl cli.Value` headers), edits overlapping
-/// `facts.unchecked_defs`, and unsupported or ambiguous resolve-level sites. Callers must still
-/// type-check the full spliced workspace and reject `CheckCore`-resolved `cli.Value` or unselected
-/// `Bytes` trait witnesses (such as `cli.Value.read<Bytes>`, `Bytes.read`, `Option<Bytes>`,
-/// inferred or generic `T: cli.Value` calls, and derived `impl`s), wrapped `impl` collisions, and
-/// call-target or call type-argument flips beyond `std.bytes.Bytes` -> `std.Vec<u8>` (such as
-/// `from_vec(id([1u8, 2u8]))` synthesizing `[u8; 2]`) before writing.
-///
-/// Returns an empty `FilePlan` when `unit.scope` is `.ObserveOnly`. When any blocker is recorded,
-/// `edits` is emptied so callers never splice partial output.
-pub fn BytesToVec.plan_file(
-    planner: BytesToVec,
-    text: str,
-    unit: Migration.Unit,
-    facts: BytesToVec.FileFacts,
-    mut session: Option<blood.resolve.Session>,
-    project: blood.Surface -> (blood.Names, Vec<Option<blood.Hash>>),
-) -> BytesToVec.FilePlan fails { Error } {
-    if unit.scope is .ObserveOnly { return BytesToVec.FilePlan {} }
-    let tree = parse_unit(text, unit)?
-    let st = PlanState {}
-    let idx = build_surface_index(tree)
-    scan_stringified_literals(text, tree, idx.orig_expr_count, tree.pats.len(), mut st)
-    let item_count = tree.items.len()
-    if item_count > 0 {
-        let (names, self_targets) = project(tree)
-        if self_targets.len() != item_count {
-            fail Error { kind: .Resolve, message: "name projection returned misaligned item targets" }
-        }
-        let has_vec_prelude = names.prelude.get_view("Vec") is .Some(v) && v == "std.Vec"
-        let active_session = open_recording_session(mut session, move names, unit)
-        let slot: Vec<blood.Surface> = [move tree]
-        let resolve_err: Option<Error> = .None
-        for k in 0..item_count {
-            let pres = match move blood.resolve.resolve_session_item(mut active_session, mut slot, k.to_u32()) {
-                .Ok { pres } => pres
-                .Rejected => {
-                    resolve_err = .Some(Error { kind: .Resolve, message: "item $k failed name resolution" })
-                    break
-                }
-                .Unsupported => {
-                    resolve_err = .Some(Error { kind: .Resolve, message: "item $k uses an unsupported construct during name resolution" })
-                    break
-                }
-            }
-            let is_cli_derived = slot[0].items[k].kind is .Struct | .Enum | .Fn && (
-                (self_targets[k] is .Some(sh) && planner.cli_derived_types.contains(sh))
-                || (for th in pres.derive_targets {
-                    if planner.cli_derive_traits.contains(th) { break true }
-                } else { false })
-            )
-            let flags = ItemFlags { has_vec_prelude, is_cli_derived }
-            plan_item(planner, text, slot[0], idx, facts, flags, k, pres, mut st)
-            recycle_presented(mut active_session, move pres)
-        }
-        session = .Some(move active_session)
-        if resolve_err is .Some(err) { fail err }
-        flush_pending_identities(text, slot[0], idx, facts, mut st)
-        scan_unresolved_quote_tokens(planner, text, idx.quotes.view_of(), mut st)
-    }
-    if st.blocked.len() > 0 {
-        return BytesToVec.FilePlan { edits: [], blocked: sort_dedup(move st.blocked) }
-    }
-    let edits = sort_dedup_edits(move st.edits, mut st.blocked)
-    if st.blocked.len() == 0 && edits.len() > 0 && facts.unchecked_defs.len() > 0 {
-        block_edits_in_unchecked_defs(edits.view_of(), facts.unchecked_defs.clone(), mut st.blocked)
-    }
-    if st.blocked.len() == 0 {
-        verify_planned_output(text, unit, edits.view_of(), mut st.blocked)
-    }
-    if st.blocked.len() > 0 {
-        return BytesToVec.FilePlan { edits: [], blocked: sort_dedup(move st.blocked) }
-    }
-    BytesToVec.FilePlan { edits, blocked: [] }
 }
 
 /// Record a blocker for each sorted `edit` overlapping a definition that failed baseline checking.
@@ -581,7 +406,7 @@ priv fn scan_unresolved_quote_tokens(
             let pos: blood.WordPosition = if i > 0 && toks[i - 1].kind is .Punct { p: .Dot } { .Member } else { .Name }
             let .Some(seg) = path_segment_canon(tok, pos, next) else { continue }
             let is_name = seg == "Bytes" || seg == "set_byte"
-            let is_dot_call = pos is .Member && next is .Punct { p: .LParen | .Lt | .LBrace } && planner.is_watched_member(seg)
+            let is_dot_call = pos is .Member && next is .Punct { p: .LParen | .Lt | .LBrace } && (watched_dot_entry(planner, seg) is .Some)
             if !is_name && !is_dot_call { continue }
             let abs = blood.TextSpan { lo: (base + tok.span.lo.to_u64()).to_u32(), hi: (base + tok.span.hi.to_u64()).to_u32() }
             if !span_in_ranges(abs, resolved.view_of()) {

@@ -1412,20 +1412,6 @@ priv fn obj_receipt_ask_many_roots(
     out
 }
 
-/// Publish one receipt only after verifying its object on disk exactly as the receipt records it,
-/// then replace the receipt file atomically. This serves callers and tests that hold no in-RAM
-/// buffer; production emit hashes the buffer it wrote and uses [[ObjectReceipts.ensure_dir]] plus
-/// [[ObjectReceipts.publish]] directly, never a second `.o` read. A failed publish leaves the
-/// prior receipt and the object untouched.
-pub fn ObjectReceipts.store(receipts: ObjectReceipts, objs_root: str, receipt: ObjReceipt) -> bool needs { std.os.Libc } {
-    match obj_receipt_object(objs_root, receipt) {
-        .Some(_) => ()
-        .None => return false
-    }
-    if !receipts.ensure_dir() { return false }
-    receipts.publish(receipt)
-}
-
 /// Make this object directory's receipt directory once, before a build publishes any receipt or
 /// glue bundle, refusing a symlink or non-directory at `receipts.dir` (and at its parent
 /// `objs_root` for `ObjectReceipts.at` paths). A warm or cold build pays one directory setup,

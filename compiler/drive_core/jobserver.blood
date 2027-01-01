@@ -78,15 +78,6 @@ pub fn JobLease.width(lease: JobLease, wanted: u64) -> u64 {
     if held < 1u64 { 1u64 } else if held > w { w } else { held }
 }
 
-/// Transfers ownership of slot descriptor `idx` out of `lease` (`-1` if absent or already taken),
-/// clearing its slot in `lease` so `jobserver_release` never double-closes it.
-pub fn jobserver_take_fd(mut lease: JobLease, idx: u64) -> i32 {
-    if idx >= lease.fds.len() { return -1i32 }
-    let fd = lease.fds[idx]
-    lease.fds[idx] = -1i32
-    fd
-}
-
 priv fn js_inactive() -> JobPool {
     JobPool { dir_fd: -1i32, cap: 1u64, active: false }
 }

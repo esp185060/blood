@@ -27,8 +27,6 @@ pub struct Disk {
 }
 
 pub fn Disk.is_system(d: Disk) -> bool { d.backend is DiskBackend.System }
-pub fn Disk.is_mem(d: Disk) -> bool { d.backend is DiskBackend.Mem }
-
 /// Whether a `Mem` disk currently holds `path` (always `false` on `System`).
 pub fn Disk.mem_contains(d: Disk, path: str) -> bool {
     match d.backend {
@@ -44,8 +42,6 @@ pub fn Disk.mem_paths(d: Disk) -> Vec<str> {
         _ => Vec.new<str>()
     }
 }
-
-pub fn mem_files() -> Disk { Disk { backend: DiskBackend.Mem { files: Map.new() } } }
 
 pub fn system_disk() -> Disk { Disk { backend: DiskBackend.System } }
 

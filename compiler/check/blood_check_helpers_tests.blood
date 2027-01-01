@@ -1,0 +1,20 @@
+/// Test helpers for blood.check. Loaded only with the test batch.
+namespace blood.check;
+
+pub fn CfgBuilder.reserve(mut b: CfgBuilder, place: blood.cfg.PlaceId, how: blood.cfg.Use, eager: bool) -> blood.cfg.Arg fails { blood.Unsupported } {
+    let site = b.next_use(place, how)
+    if eager {
+        let ty = b.g.place_view(place).ty
+        let dst = b.temp(ty)
+        let _ = b.emit(blood.cfg.Op.Read { dst, site })?
+    }
+    blood.cfg.Arg.Site { site }
+}
+
+/// Why the expected type is expected, when there is one.
+pub fn Mode.origin(m: Mode) -> Option<ExpectOrigin> {
+    match m {
+        Mode.Synth => Option<ExpectOrigin>.None
+        Mode.Check { origin, .. } => Option.Some(origin)
+    }
+}

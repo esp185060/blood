@@ -1,0 +1,7 @@
+/// Test helpers for blood.intrinsics. Loaded only with the test batch.
+namespace blood.intrinsics;
+
+/// The row's index, for facts read one field at a time (nothing owned is copied).
+pub fn index_of(id: str) -> Option<u64> {
+    match id_of(id) { Option.Some(value) => Option.Some(value.index()), Option.None => Option.None }
+}

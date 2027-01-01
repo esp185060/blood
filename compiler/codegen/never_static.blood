@@ -325,23 +325,6 @@ priv fn buf_never_static_roots_with(
     roots
 }
 
-/// Bit `k` set for each place parameter `k < 63` of `f` (`buf_place_params`) that `f` never
-/// leaves a static block in when it enters without one: `f` writes it only fresh buffers (or
-/// buffer-free values / indexed `Buf` elements), never lends or takes its address, and passes it
-/// `ByPlace` only into callee parameters `clean` marks. Each bit is proved on its own, every other
-/// parameter unproved: a caller may hand a sibling a static block, so a swap with it must never
-/// count it as heap. `BUF_FRESH_RET` is set when every value `f` returns is fresh with no
-/// parameter seeded.
-pub fn buf_clean_param_mask(
-    f: BirFunction,
-    types: [BirTypeNode],
-    no_buf: [bool],
-    clean: Map<u32, u64>,
-) -> u64 {
-    let defs = buf_fresh_defs(f)
-    buf_clean_param_mask_with(f, BufTypes { types, no_buf }, buf_clean_seed(f), defs, CleanLookup.ByMap { clean }, Option<u64>.None)
-}
-
 /// `buf_clean_param_mask` proving only the bits of `want`: each bit is proved on its own, so
 /// `want & buf_clean_param_mask(f, types, no_buf, clean)` equals this, and a fixed point passing
 /// its current mask skips the bits an earlier wave already dropped.

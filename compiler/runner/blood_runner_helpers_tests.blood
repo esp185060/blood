@@ -1,0 +1,16 @@
+/// Test helpers for blood.runner. Loaded only with the test batch.
+namespace blood.runner;
+
+pub fn TimeoutConfig.default_ms(cfg: TimeoutConfig) -> u64 { cfg.policy.ms() }
+
+pub fn TimeoutConfig.limit_for(cfg: TimeoutConfig, name: str) -> TimeoutPolicy {
+    match cfg.per_test_ms.lookup(name) {
+        Option.Some { value: ms } => TimeoutPolicy.Budget { ms }
+        Option.None => cfg.policy
+    }
+}
+
+/// The requested budget, without the extra time allowed for sanitizer overhead.
+pub fn TimeoutPolicy.input_ms(p: TimeoutPolicy) -> u64 {
+    if p is TimeoutPolicy.SanitizerDefault { TEST_TIMEOUT_DEFAULT_MS } else { p.ms() }
+}

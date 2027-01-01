@@ -1,0 +1,126 @@
+/// Test helpers for blood.emit. Loaded only with the test batch.
+namespace blood.emit;
+
+/// The final target flags of one `CcIdentity` for a `kind` build: the pure purpose/target/CPU/LTO
+/// set, the `pgo` switches (`cc_pgo_mode_for` already gated them to native Clang Release), the
+/// Apple SDK sysroot when the target needs one (so two Xcode selections never share an object
+/// key), and `-mtls-dialect=gnu2` for a Linux musl x86_64 `--cdylib` on Clang 19+.
+pub fn cc_target_flags_for_kind(purpose: blood.drive_core.EmitPurpose, target: str, cpu_override: str, lto: blood.drive_core.LtoMode, pgo: blood.drive_core.PgoMode, kind: blood.drive_core.LinkKind) -> Vec<str> needs { std.os.Libc } {
+    let supported = cc_tls_gnu2_needed(kind, target) && (blood.drive_core.probe_clang_major(blood.drive_core.cc_program()) ?? 0u64) >= 19u64
+    cc_target_flags_for_kind_resolved(purpose, target, ResolvedCpu.Override { value: cpu_override.clone() }, lto, pgo, kind, supported)
+}
+
+/// [[cc_target_flags_for_kind]] with an explicit Clang version string, so a caller holding a
+/// probed identity keys the same flags without another probe and tests pin Clang 18 vs 19.
+pub fn cc_target_flags_for_kind_with_version(purpose: blood.drive_core.EmitPurpose, target: str, cpu_override: str, lto: blood.drive_core.LtoMode, pgo: blood.drive_core.PgoMode, kind: blood.drive_core.LinkKind, clang_version: str) -> Vec<str> needs { std.os.Libc } {
+    cc_target_flags_for_kind_resolved(purpose, target, ResolvedCpu.Override { value: cpu_override.clone() }, lto, pgo, kind, cc_tls_gnu2_supported_version(clang_version))
+}
+
+/// Probe `cc_path` once to build the `CcIdentity` folded into every object key.
+pub fn probe_cc(cc_path: str, purpose: blood.drive_core.EmitPurpose) -> CcIdentity needs { std.os.Libc } fails { EmitFault } {
+    probe_cc_cached(emit_toolchain_cache_dir(), cc_path, purpose)?
+}
+
+/// Caller holds dev_lock from open (or cold build) through commit. Use a
+/// distinct request stamp for each toolchain, target and payload schema.
+pub fn dev_open<T: bind.Pack>(stream: DevStream) -> Option<(DevReceipt, DevIndex<T>)> needs { std.os.Libc } {
+    let receipt = dev_receipt(stream) ?? return .None
+    let data = dev_read("${stream.base}.index") ?? return .None
+    if dev_index_digest(data.view_of()) != receipt.index { return .None }
+    let index = blood.codec.unpack_bytes<DevIndex<T>>(data.view_of()) ?? return .None
+    if index.version != receipt.version || index.image.path != stream.path || index.image.inode != receipt.executable.ino || index.image.mach.size != receipt.executable.len { return .None }
+    if "${index.image.imports.rpath}/${blood.dev_arm64.DEV_DYLIB}" != receipt.provider { return .None }
+    .Some((receipt, index))
+}
+
+/// One atomic commit point, written last. A crash between executable rename
+/// and receipt replacement leaves the old inode or one of the two digests
+/// disagreeing. Readers never join the two generations.
+pub fn dev_commit<T: bind.Pack>(stream: DevStream, index: DevIndex<T>, tool: str, metadata: Option<Vec<u8>>, parent: Option<blood.Hash>) -> Option<blood.Hash> needs { std.os.Libc } {
+    let executable = dev_generation(stream.path) ?? return .None
+    if executable.ino != index.image.inode || executable.len != index.image.mach.size || index.image.path != stream.path { return .None }
+    let provider = "${index.image.imports.rpath}/${blood.dev_arm64.DEV_DYLIB}"
+    let runtime = dev_generation(provider) ?? return .None
+    let generation = dev_generation(tool) ?? return .None
+    let meta_file: Option<ToolGeneration> = .None
+    if index.version.metadata is .Some(meta) {
+        let path = "${stream.base}.meta"
+        if metadata is .Some(raw) {
+            if meta != blood.digest(DEV_STATIC_DOMAIN, raw.view_of()) { return .None }
+            std.os.replace_file(path, raw.view_of(), .RenameOnly) ?? return .None
+        } else {
+            let old = dev_read(path) ?? return .None
+            if meta != blood.digest(DEV_STATIC_DOMAIN, old.view_of()) { return .None }
+        }
+        meta_file = .Some(dev_generation(path) ?? return .None)
+    } else if metadata is .Some { return .None }
+    let data = blood.codec.pack(index)
+    let digest = dev_index_digest(data.view_of())
+    std.os.replace_file("${stream.base}.index", data.view_of(), .RenameOnly) ?? return .None
+    let index_file = dev_generation("${stream.base}.index") ?? return .None
+    let key = if stream.testing { dev_test_key(stream.request, index.version.planner_stamp, index.version.metadata ?? blood.zero_hash(), parent) } else { stream.request }
+    let receipt = DevReceipt { request: stream.request, key, version: index.version, index: digest, index_file, meta_file,
+        functions: index.image.functions.len(), pages: index.image.stats.total_pages,
+        executable, runtime, provider, tool: tool.clone(), generation }
+    let check = dev_digest(DEV_INDEX_SCHEMA, receipt)
+    let bytes = blood.codec.pack((receipt, check))
+    std.os.replace_file("${stream.base}.receipt", bytes.view_of(), .RenameOnly) ?? return .None
+    .Some(key)
+}
+
+/// Project only invalidated readers. No mutation of the accepted directory
+/// until the entire change, including relocation and publication, succeeds.
+/// A false answer asks the planner for a cold image; invalid BIR is an error.
+pub fn dev_project_delta(move changed_units: Vec<compiler.UnitInput>, graph: DevGraphStamps, mut dir: DevDirectory, mut image: blood.dev_arm64.Image) -> bool needs { std.os.Libc } fails { EmitFault } {
+    if changed_units.len() == 0 { return graph.changes.len() == 0 && dev_delta_fits(dir, graph) }
+    let (plan, staged) = dev_stage_units(move changed_units, graph, dir, image.functions, false)? ?? return false
+    if !dev_glue_fits(dir, emit_glue_refs(plan.pool.defs.values_view())) { return false }
+    let _ = blood.dev_arm64.patch_objects(mut image, plan.objects) ?? return false
+    for id in staged.keys_view() {
+        if staged.lookup(id) is .Some(body) { dir.bodies.insert(id, body) }
+    }
+    true
+}
+
+/// `closed`'s plan before its shards are cut: what a fresh link keeps.
+pub fn ShardPlan.of(closed: blood.query.ClosedBundle) -> ShardPlan {
+    ShardPlan { roots: closed.roots(), target: closed.target.clone(), nodes: closed.graph_nodes.clone(), shards: [] }
+}
+
+/// Publish one receipt only after verifying its object on disk exactly as the receipt records it,
+/// then replace the receipt file atomically. This serves callers and tests that hold no in-RAM
+/// buffer; production emit hashes the buffer it wrote and uses [[ObjectReceipts.ensure_dir]] plus
+/// [[ObjectReceipts.publish]] directly, never a second `.o` read. A failed publish leaves the
+/// prior receipt and the object untouched.
+pub fn ObjectReceipts.store(receipts: ObjectReceipts, objs_root: str, receipt: ObjReceipt) -> bool needs { std.os.Libc } {
+    match obj_receipt_object(objs_root, receipt) {
+        .Some(_) => ()
+        .None => return false
+    }
+    if !receipts.ensure_dir() { return false }
+    receipts.publish(receipt)
+}
+
+/// Each `ConstShard` bucket's rows and the spec digest its receipt is asked under; the IR waits
+/// for `emit_render_const_shard` on a miss. Past `emit_buf_worker_count`'s floor each const is
+/// prepared across at most `workers` contiguous `PoolTasks` spans and merged back in
+/// `prog.consts` order, so rows, digests and the first fault are the same at any width.
+priv fn emit_build_const_shards(prog: blood.query.ClosedBundle, emitter: compiler.UnitEmitterId, workers: u64) -> (Map<u8, Vec<ConstShardRow>>, Map<u8, blood.Hash>, Vec<FrozenConstEntry>) fails { EmitFault } {
+    if prog.consts.len() == 0 { return (Map.new<u8, Vec<ConstShardRow>>(), Map.new<u8, blood.Hash>(), []) }
+    emit_build_const_shards_env(prog, blood.link.DirectEmitEnv.of_nominals(prog.nominals), emitter, workers)?
+}
+
+pub fn BinaryIdentity.from_bytes(move bytes: Vec<u8>, tool_flags: str) -> BinaryIdentity fails { EmitFault } {
+    let stable = stabilize_identity_image(move bytes)
+    binary_identity_from_raw(stable.view_of(), tool_flags, Option<StageCodeHashes>.None)?
+}
+
+/// `from_bytes` of the running compiler's own image: its stage ids come from the record it links,
+/// read through `@__b2_stage_ids_ptr()` in O(1); only a binary that links none scans `bytes`.
+pub fn BinaryIdentity.from_self_bytes(move bytes: Vec<u8>, tool_flags: str) -> BinaryIdentity fails { EmitFault } {
+    if embedded_stage_code_hashes() is Option.Some(sc) {
+        let stable = stabilize_identity_image(move bytes)
+        return binary_identity_from_raw(stable.view_of(), tool_flags, Option.Some(sc))?
+    }
+    BinaryIdentity.from_bytes(move bytes, tool_flags)?
+}

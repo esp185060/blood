@@ -12,9 +12,6 @@ pub struct DefId {
     pub hash: blood.Hash
 }
 
-@inline
-pub fn DefId.bound(lineage: blood.ingest.Lineage, symbol: str, hash: blood.Hash) -> DefId { DefId { lineage, symbol: symbol.clone(), hash } }
-
 @derive(Eq, std.Hash, bind.Pack, blood.Name, Copy)
 pub enum Stage { Load, Sig, Check, Contract, Expand, Access, Lower, Solve }
 
@@ -30,8 +27,6 @@ pub struct Fault {
 
 pub fn Fault.rejected(stage: Stage, item: str, diags: Vec<blood.Diag>) -> Fault { Fault { stage, item: item.clone(), why: blood.drive.Why.Rejected { diags: diags.clone() } } }
 pub fn Fault.unsupported(stage: Stage, item: str, gap: blood.Unsupported) -> Fault { Fault { stage, item: item.clone(), why: blood.drive.Why.Unsupported { gap } } }
-pub fn Fault.missing(stage: Stage, item: str, id: DefId) -> Fault { Fault { stage, item: item.clone(), why: blood.drive.Why.MissingDef { id: id.clone() } } }
-pub fn Fault.needs(stage: Stage, item: str, callee: DefId, site: blood.Site) -> Fault { Fault { stage, item: item.clone(), why: blood.drive.Why.NeedsCallee { callee: callee.clone(), site } } }
 pub fn Fault.malformed(stage: Stage, item: str, at: u64) -> Fault { Fault { stage, item: item.clone(), why: blood.drive.Why.Malformed { at } } }
 
 /// A body whose evidence names one of its own bounds or Blood needs exists only as instances.

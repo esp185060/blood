@@ -72,14 +72,6 @@ pub fn StageIds.whole_image(image: blood.Hash) -> StageIds fails { StageUnknown 
     }
 }
 
-/// `StageIds` for a run that must never persist: one id derived from `by`, never a magic constant.
-pub fn StageIds.ephemeral(by: str) -> StageIds {
-    let bytes = blood.codec.pack(by)
-    let image = blood.digest("b2.kept.ephemeral.v1", bytes.view_of())
-    let s = StageId.WholeImage { image }
-    StageIds { sig: s, check: s, access: s, body: s, emit: s }
-}
-
 /// Whether a cached result is reused or recomputed, read from `BLOOD_VERIFY` via
 /// `VerifyMode.from_env`:
 /// - `Remember` (`0`, `off`, unset/empty, or unknown): the ordinary reuse; a held row is a hit.

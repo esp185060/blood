@@ -376,15 +376,6 @@ priv fn k2_verdicts_fingerprint_native_detail(mut verdicts: K2Verdicts, disk_sys
     }
 }
 
-fn k2_verdicts_fingerprint_native(mut verdicts: K2Verdicts, disk_system: bool, move row: K2NativeRow) -> (Option<blood.Hash>, Option<K2NativeRow>) needs { std.os.Libc, std.sys.Fs } {
-    let (outcome, recorded) = k2_verdicts_fingerprint_native_detail(mut verdicts, disk_system, move row)
-    let print = match move outcome {
-        .Ok { hash } => Option<blood.Hash>.Some(hash),
-        .Skip { .. } => Option<blood.Hash>.None,
-    }
-    (print, move recorded)
-}
-
 /// A request whose answer is a plain default verdict: Auto engine, default case span, no
 /// listing, trace, captured output, --trials or --shrink-probes.
 fn k2_verdict_request(req: TestRequest) -> bool {

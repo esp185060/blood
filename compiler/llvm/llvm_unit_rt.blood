@@ -151,9 +151,6 @@ priv fn memo_const_row_or_gap(m: BirModule, memo: EmitMemo, def: u32) -> u64 fai
 pub fn memo_closure_thunk_symbol(m: BirModule, memo: EmitMemo, def: u32) -> str fails { BodyGap } {
     require_sym(memo.syms.thunk_syms, def, "closure thunk")?
 }
-pub fn memo_closure_dispose_symbol(m: BirModule, memo: EmitMemo, def: u32) -> str fails { BodyGap } {
-    require_sym(memo.syms.dispose_syms, def, "closure dispose")?
-}
 pub fn memo_cbenc_symbol(m: BirModule, memo: EmitMemo, def: u32) -> str fails { BodyGap } {
     require_sym(memo.syms.cbenc_syms, def, "cbenc")?
 }

@@ -791,15 +791,6 @@ priv fn emit_const_prep_range(prog: blood.query.ClosedBundle, nom_env: blood.lin
     Result.Ok(out)
 }
 
-/// Each `ConstShard` bucket's rows and the spec digest its receipt is asked under; the IR waits
-/// for `emit_render_const_shard` on a miss. Past `emit_buf_worker_count`'s floor each const is
-/// prepared across at most `workers` contiguous `PoolTasks` spans and merged back in
-/// `prog.consts` order, so rows, digests and the first fault are the same at any width.
-priv fn emit_build_const_shards(prog: blood.query.ClosedBundle, emitter: compiler.UnitEmitterId, workers: u64) -> (Map<u8, Vec<ConstShardRow>>, Map<u8, blood.Hash>, Vec<FrozenConstEntry>) fails { EmitFault } {
-    if prog.consts.len() == 0 { return (Map.new<u8, Vec<ConstShardRow>>(), Map.new<u8, blood.Hash>(), []) }
-    emit_build_const_shards_env(prog, blood.link.DirectEmitEnv.of_nominals(prog.nominals), emitter, workers)?
-}
-
 priv fn emit_build_const_shards_env(prog: blood.query.ClosedBundle, nom_env: blood.link.DirectEmitEnv, emitter: compiler.UnitEmitterId, workers: u64) -> (Map<u8, Vec<ConstShardRow>>, Map<u8, blood.Hash>, Vec<FrozenConstEntry>) fails { EmitFault } {
     let out = Map.new<u8, Vec<ConstShardRow>>(); let digests = Map.new<u8, blood.Hash>()
     let n = prog.consts.len()

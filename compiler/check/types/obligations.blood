@@ -17,14 +17,6 @@ pub fn Mode.expected(m: Mode) -> Option<blood.TyId> {
     }
 }
 
-/// Why the expected type is expected, when there is one.
-pub fn Mode.origin(m: Mode) -> Option<ExpectOrigin> {
-    match m {
-        Mode.Synth => Option<ExpectOrigin>.None
-        Mode.Check { origin, .. } => Option.Some(origin)
-    }
-}
-
 pub fn Mode.from_hint(hint: Option<blood.TyId>, origin: ExpectOrigin) -> Mode {
     match hint {
         Option.Some(expected) => Mode.Check { expected, origin }

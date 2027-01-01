@@ -1,0 +1,5 @@
+/// Test helpers for blood.link. Loaded only with the test batch.
+namespace blood.link;
+
+/// The env a constant's unit input reads: only its nominal layouts.
+pub fn DirectEmitEnv.of_nominals(nominals: Map<LayoutId, NominalLayout>) -> DirectEmitEnv { DirectEmitEnv { nominal_by_id: nominals.clone() } }

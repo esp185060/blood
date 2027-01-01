@@ -168,15 +168,6 @@ pub fn CfgBuilder.materialize(mut b: CfgBuilder, env: blood.Sigs, value: ExprVal
         ExprVal.Dead => fail emit_malformed()
     }
 }
-pub fn CfgBuilder.reserve(mut b: CfgBuilder, place: blood.cfg.PlaceId, how: blood.cfg.Use, eager: bool) -> blood.cfg.Arg fails { blood.Unsupported } {
-    let site = b.next_use(place, how)
-    if eager {
-        let ty = b.g.place_view(place).ty
-        let dst = b.temp(ty)
-        let _ = b.emit(blood.cfg.Op.Read { dst, site })?
-    }
-    blood.cfg.Arg.Site { site }
-}
 /// Acquisition remains on the Read; only sites not yet acquired are attached to activation.
 pub fn CfgBuilder.activate(mut b: CfgBuilder, move op: blood.cfg.Op, sites: Vec<blood.cfg.UseId>) -> blood.cfg.OpId fails { blood.Unsupported } {
     let id = b.emit(move op)?

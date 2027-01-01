@@ -228,23 +228,6 @@ pub fn write_envelope(move w: BirWire, move fn_frames: Vec<Vec<u8>>, version: u8
     Vec<u8> { items: out }
 }
 
-priv fn decode_version_with_limit(raw: [u8], version: u8, limit: u64) -> BirWire fails { std.Malformed } {
-    if raw.len > limit { fail std.Malformed { at: 0 } }
-    let bytes = std.buf.filled<u8>(raw.len, 0)
-    bytes.copy_from_slice(0, raw, 0, raw.len)
-    let wire = read_envelope(bytes.slice_u8(0, raw.len), version)?
-    wire.module.bytes = bytes
-    wire
-}
-
-pub fn decode_version(raw: [u8], version: u8) -> BirWire fails { std.Malformed } {
-    decode_version_with_limit(raw, version, MAX_WIRE_BYTES)?
-}
-
-pub fn read_envelope_with_frames(input_bytes: [u8], version: u8) -> BirDecodedWire fails { std.Malformed } {
-    decode_frames(input_bytes, version, .None)?
-}
-
 /// Resume a validated envelope with the very function table decoded from
 /// these bytes. The caller owns the pair and keeps it in the same wave.
 pub fn resume_envelope(input_bytes: [u8], move functions: Vec<BirFunctionEntry>) -> BirWire fails { std.Malformed } {
@@ -462,8 +445,6 @@ priv fn decode_frames_with_cap(input_bytes: [u8], version: u8, move cached: Opti
 priv fn decode_frames(input_bytes: [u8], version: u8, move cached: Option<Vec<BirFunctionEntry>>) -> BirDecodedWire fails { std.Malformed } {
     decode_frames_with_cap(input_bytes, version, move cached, MAX_WIRE_BYTES)?
 }
-
-pub fn read_envelope(input_bytes: [u8], version: u8) -> BirWire fails { std.Malformed } { read_envelope_with_frames(input_bytes, version)?.wire }
 
 /// A module with nothing in it, so callers fill only the tables they own.
 pub fn empty_module() -> BirModule {

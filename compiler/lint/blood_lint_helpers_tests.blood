@@ -1,0 +1,10 @@
+/// Test helpers for blood.lint. Loaded only with the test batch.
+namespace blood.lint;
+
+/// Certified lint-stage digest derived from the running compiler binary's image hash.
+pub fn lint_stage_id(image: blood.Hash) -> blood.Hash {
+    let b: buf<u8> = std.buf.new<u8>()
+    b.reserve(40)
+    bind.Pack.pack(image, mut b)
+    blood.digest(LINT_STAGE_DOMAIN, b.view_of())
+}

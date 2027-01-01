@@ -48,11 +48,6 @@ pub fn rt_cell_global_for(mode: RtMode, target: LlvmTarget, s: RtSingleton) -> s
     }
 }
 
-/// [[rt_cell_global_for]] at the Linux ELF default for target-unaware callers.
-pub fn rt_cell_global(mode: RtMode, s: RtSingleton) -> str {
-    rt_cell_global_for(mode, LlvmTarget.X86_64Linux, s)
-}
-
 /// A unit's declaration row for singleton `s` at `mode` on `target`: an exported TLS accessor
 /// function declaration on Mach-O `RtMode.Shared`, or the external global declaration otherwise.
 pub fn rt_cell_row(mode: RtMode, target: LlvmTarget, s: RtSingleton) -> EmitRow {

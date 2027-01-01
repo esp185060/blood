@@ -809,11 +809,6 @@ pub fn host_caps_of_id(id: IntrinsicId) -> u32 {
     (ROW_META[id.index()] >> 32).to_u32() & ~blood.Cap.Unsafe.bit()
 }
 
-/// The row's index, for facts read one field at a time (nothing owned is copied).
-pub fn index_of(id: str) -> Option<u64> {
-    match id_of(id) { Option.Some(value) => Option.Some(value.index()), Option.None => Option.None }
-}
-
 /// The id a Core op text names, when a registry row has it: the one parse of the text (every
 /// other lookup indexes ROWS by the id), so an unknown id is one refusal in the builder
 /// (`x.refuse(n, blood.Construct.Malformed)`) instead of a lowered guess.

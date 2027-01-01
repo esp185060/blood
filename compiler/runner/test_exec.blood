@@ -21,8 +21,6 @@ pub enum TimeoutPolicy { Implicit, SanitizerDefault, Default { ms: u64 }, Budget
 
 pub fn TimeoutConfig.defaults() -> TimeoutConfig { TimeoutConfig { policy: TimeoutPolicy.Implicit } }
 
-pub fn TimeoutConfig.default_ms(cfg: TimeoutConfig) -> u64 { cfg.policy.ms() }
-
 /// The env's whole-run default (`BLOOD_TEST_TIMEOUT_MS`) when it parses to a
 /// positive number of milliseconds; the built-in default otherwise, doubled on a sanitizer run.
 pub fn TimeoutConfig.from_env() -> TimeoutConfig needs { std.os.Libc } {
@@ -264,24 +262,12 @@ pub fn TimeoutConfig.parse_ms(raw: str) -> Option<u64> {
     try std.num.parse_u64(raw)
 }
 
-pub fn TimeoutConfig.limit_for(cfg: TimeoutConfig, name: str) -> TimeoutPolicy {
-    match cfg.per_test_ms.lookup(name) {
-        Option.Some { value: ms } => TimeoutPolicy.Budget { ms }
-        Option.None => cfg.policy
-    }
-}
-
 pub fn TimeoutPolicy.ms(p: TimeoutPolicy) -> u64 {
     match p {
         TimeoutPolicy.Implicit => TEST_TIMEOUT_DEFAULT_MS
         TimeoutPolicy.SanitizerDefault => TEST_TIMEOUT_SANITIZER_MS
         TimeoutPolicy.Default { ms } | TimeoutPolicy.Budget { ms } => ms
     }
-}
-
-/// The requested budget, without the extra time allowed for sanitizer overhead.
-pub fn TimeoutPolicy.input_ms(p: TimeoutPolicy) -> u64 {
-    if p is TimeoutPolicy.SanitizerDefault { TEST_TIMEOUT_DEFAULT_MS } else { p.ms() }
 }
 
 priv fn next_timeout_ms(limit_ms: u64) -> u64 {

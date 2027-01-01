@@ -1,0 +1,81 @@
+/// Test helpers for blood.drive_core. Loaded only with the test batch.
+namespace blood.drive_core;
+
+pub fn Disk.is_mem(d: Disk) -> bool { d.backend is DiskBackend.Mem }
+
+pub fn mem_files() -> Disk { Disk { backend: DiskBackend.Mem { files: Map.new() } } }
+
+/// Sets environment variable `name` to `value` in the compiler driver process for child test and
+/// tool processes it spawns. Ignores invalid names or embedded NUL bytes.
+pub fn host_setenv(name: str, value: str) needs { std.os.Libc } {
+    if name.len() == 0 || name.contains("=") || name.contains("\0") || value.contains("\0") { return }
+    if std.os.target() is .Windows {
+        provide { DriveEnvSys } { let _ = DriveEnvSys.putenv_s(name, value) }
+    } else {
+        provide { DriveEnvSys } { let _ = (try DriveEnvSys.setenv(name, value, 1)).ok() }
+    }
+}
+
+/// Removes environment variable `name` from the compiler driver process (distinct from setting
+/// an empty string on POSIX). Ignores invalid names or embedded NUL bytes.
+pub fn host_unsetenv(name: str) needs { std.os.Libc } {
+    if name.len() == 0 || name.contains("=") || name.contains("\0") { return }
+    if std.os.target() is .Windows {
+        provide { DriveEnvSys } { let _ = DriveEnvSys.putenv_s(name, "") }
+    } else {
+        provide { DriveEnvSys } { let _ = (try DriveEnvSys.unsetenv(name)).ok() }
+    }
+}
+
+/// Sets `BLOOD_<suffix>` to `value` (`""` clears it).
+pub fn host_set_knob(suffix: str, value: str) needs { std.os.Libc } {
+    host_setenv(std.text.concat("BLOOD_", suffix), value)
+}
+
+/// `StageIds` for a run that must never persist: one id derived from `by`, never a magic constant.
+pub fn StageIds.ephemeral(by: str) -> StageIds {
+    let bytes = blood.codec.pack(by)
+    let image = blood.digest("b2.kept.ephemeral.v1", bytes.view_of())
+    let s = StageId.WholeImage { image }
+    StageIds { sig: s, check: s, access: s, body: s, emit: s }
+}
+
+/// Transfers ownership of slot descriptor `idx` out of `lease` (`-1` if absent or already taken),
+/// clearing its slot in `lease` so `jobserver_release` never double-closes it.
+pub fn jobserver_take_fd(mut lease: JobLease, idx: u64) -> i32 {
+    if idx >= lease.fds.len() { return -1i32 }
+    let fd = lease.fds[idx]
+    lease.fds[idx] = -1i32
+    fd
+}
+
+/// Whether `target` is a Linux ELF target (GNU or musl, excluding Android).
+pub fn link_is_linux_elf(target: Target) -> bool {
+    target.is_elf() && target.is_linux()
+}
+
+/// The Apple or Windows `--target=` pin: macOS keeps its 15.0 pin, every Apple app destination
+/// spells its own versioned triple, and Windows COFF passes its canonical triple through. ELF and
+/// WebAssembly get `""` here (see [[link_effective_target_flag]]).
+pub fn link_target_flag(target: Target) -> str {
+    match target.obj_format() {
+        compiler.ObjFormat.MachO => "--target=${compiler.apple_link_triple(target.llvm_target())}"
+        compiler.ObjFormat.Coff => "--target=${target.triple()}"
+        compiler.ObjFormat.Elf | compiler.ObjFormat.Wasm => ""
+    }
+}
+
+@inline
+pub fn DefId.bound(lineage: blood.ingest.Lineage, symbol: str, hash: blood.Hash) -> DefId { DefId { lineage, symbol: symbol.clone(), hash } }
+
+pub fn Fault.missing(stage: Stage, item: str, id: DefId) -> Fault { Fault { stage, item: item.clone(), why: blood.drive.Why.MissingDef { id: id.clone() } } }
+
+pub fn Fault.needs(stage: Stage, item: str, callee: DefId, site: blood.Site) -> Fault { Fault { stage, item: item.clone(), why: blood.drive.Why.NeedsCallee { callee: callee.clone(), site } } }
+
+/// The same local grant as `load`, before `pkg lock` creates or `pkg fetch` reads the lock.
+pub fn pkg_workspace_grant(mut disk: Disk, root: str) -> PackageManifest needs { std.os.Libc } fails { WorkspaceFault } {
+    let clean = pkg_clean(root)
+    let shape = pkg_shape(mut disk, clean)?
+    let (_, grant) = pkg_local_packages(mut disk, clean, shape, [])?
+    grant
+}
