@@ -909,11 +909,12 @@ test "partial records request more input and handled output is flushed" {
         assert wire.needs_recv()
         send_bytewise(server_fd, [0x04, 1, 2, 3, 4])
         let reads: u64 = 0
-        while wire.needs_recv() && reads < 1024 {
-            if wire.receive() is Flow.Blocked { std.sys.Clock.sleep(std.time.millis(1)) }
+        let complete = std.r#test.wait_until(std.time.millis(1024)) {
+            let _ = wire.receive()
             reads += 1
+            !wire.needs_recv()
         }
-        assert reads > 0 && !wire.needs_recv()
+        assert complete && reads > 0 && !wire.needs_recv()
     }
 }
 
@@ -1101,18 +1102,31 @@ test "one Stream.read completes a record split across socket reads" {
     }
 }
 
+/// Waits for FIN without consuming bytes or changing the socket's blocking mode.
+priv fn wait_peer_fin(fd: std.os.Fd) -> bool needs { std.sys.Clock, std.sys.Poll } fails { std.sys.IoError } {
+    let poller = std.sys.Poll.open()?
+    defer { let _ = try std.sys.Poll.close(mut poller) }
+    std.sys.Poll.register_fd(mut poller, fd.borrow(), std.sys.Token { raw: 1 }, std.sys.Interest.of(.Readable))?
+    let events: Vec<std.sys.PollEvent> = []
+    std.r#test.wait_until(std.time.seconds(1)) {
+        let _ = std.sys.Poll.wait(mut poller, mut events, .Some(0))?
+        for event in events { if event.hangup { break true } } else { false }
+    }?
+}
+
 test "a partial header followed by TCP EOF is truncation in one read" {
     provide { tls.Unaudited } {
-    provide { std.sys.Net.Live, std.sys.Clock.Live } {
+    provide { std.sys.Net.Live, std.sys.Clock.Live, std.sys.Poll.Live } {
         let (client, server) = connected()?
         // Four header bytes and a peer that then vanishes without a close_notify: the first
         // receive takes them, the record stays partial, and the second receive finds EOF.
         assert client.wire.rx.len() == 0
-        std.sys.Net.send(server.wire.fd, [0x17, 0x03, 0x03, 0x00]) ?? ()
+        assert (try std.sys.Net.send(server.wire.fd, [0x17, 0x03, 0x03, 0x00])) is .Ok(_)
         server.close()
         wait_readable(client.wire.fd, 4)
-        // Let the FIN behind the data reach this side of the loopback before the single read.
-        std.sys.Clock.sleep(std.time.millis(1))
+        // A readable socket can still lack the FIN behind the four bytes.
+        assert (try wait_peer_fin(client.wire.fd)) is .Ok(true)
+        assert (try std.sys.Net.readable(client.wire.fd)) is .Ok(4)
         let got = std.bytes.Bytes.new()
         let (client, flow) = client.read(mut got)
         assert flow == Flow.Failed { error: tls.Error.Truncated { at: tls.Phase.Connected } }
@@ -1315,14 +1329,12 @@ test "sealed Wire, Handshake, and Stream accessors track buffers and release fds
         assert w.pending_write() == 0 && w.sent_bytes() == 0 && !w.wants_write()
 
         let got = std.bytes.Bytes.new()
-        let deadline_ok = false
-        for _ in 0..1024 {
+        let deadline_ok = std.r#test.wait_until(std.time.millis(1024)) {
             if (peer.readable() ?? 0) > 0 && peer.receive() is Flow.Moved { .. } {
                 assert peer.buffered_read() > 0
                 peer.take_read(mut got)
-                if got.len() >= 4 { deadline_ok = true; break }
             }
-            std.sys.Clock.sleep(std.time.millis(1))
+            got.len() >= 4
         }
         assert deadline_ok && got.view_of().eq(b"ping") && peer.buffered_read() == 0
 
@@ -1483,9 +1495,8 @@ test "Wire.drain compacts under sustained backpressure and preserves byte stream
                 }
             }
         }
-        let done_ok = false
-        for _ in 0u64..4096 {
-            if w.flush() is Flush.Failed { .. } { ok = false; break }
+        let done_ok = std.r#test.wait_until(std.time.millis(4096)) {
+            if w.flush() is Flush.Failed { .. } { ok = false; return true }
             let _ = peer.receive()
             if peer.buffered_read() > 0 {
                 got.clear()
@@ -1496,8 +1507,7 @@ test "Wire.drain compacts under sustained backpressure and preserves byte stream
                 }
                 seq_r += gv.len
             }
-            if !w.wants_write() && seq_r == seq_q { done_ok = true; break }
-            std.sys.Clock.sleep(std.time.millis(1))
+            !w.wants_write() && seq_r == seq_q
         }
         let end_ok = w.sent_bytes() == 0 && w.tx_at == 0 && w.tx.len() == 0 && max_tx_len <= max_bound
         w.close()
