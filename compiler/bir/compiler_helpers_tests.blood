@@ -14,6 +14,10 @@ pub fn decode_version(raw: [u8], version: u8) -> BirWire fails { std.Malformed }
     decode_version_with_limit(raw, version, MAX_WIRE_BYTES)?
 }
 
+pub fn read_envelope_with_frames(input_bytes: [u8], version: u8) -> BirDecodedWire fails { std.Malformed } {
+    decode_frames(input_bytes, version, .None)?
+}
+
 pub fn read_envelope(input_bytes: [u8], version: u8) -> BirWire fails { std.Malformed } { read_envelope_with_frames(input_bytes, version)?.wire }
 
 /// `op`'s wire tag: `BirOp`'s declaration index, matching the first varint `bind.Pack` writes.

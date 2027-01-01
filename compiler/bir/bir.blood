@@ -228,10 +228,6 @@ pub fn write_envelope(move w: BirWire, move fn_frames: Vec<Vec<u8>>, version: u8
     Vec<u8> { items: out }
 }
 
-pub fn read_envelope_with_frames(input_bytes: [u8], version: u8) -> BirDecodedWire fails { std.Malformed } {
-    decode_frames(input_bytes, version, .None)?
-}
-
 /// Resume a validated envelope with the very function table decoded from
 /// these bytes. The caller owns the pair and keeps it in the same wave.
 pub fn resume_envelope(input_bytes: [u8], move functions: Vec<BirFunctionEntry>) -> BirWire fails { std.Malformed } {
