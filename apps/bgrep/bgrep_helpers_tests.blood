@@ -1,0 +1,13 @@
+/// Test helpers for bgrep. Loaded only with the test batch.
+namespace bgrep;
+
+pub fn join_root_rel(root: [u8], rel: [u8], flavor: std.path.PathFlavor = std.path.host_flavor()) -> str {
+    let b: std.bytes.Bytes = join_rel_bytes(root, rel, flavor)
+    path_lossy(b.view_of())
+}
+
+priv fn make_glob_parent(glob_prefix: str, parent_rel: [u8]) -> str {
+    if glob_prefix.len == 0 { path_lossy(parent_rel) }
+    else if parent_rel.len == 0 { glob_prefix.clone() }
+    else { join_root_rel(glob_prefix, parent_rel, .Posix) }
+}

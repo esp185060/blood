@@ -52,32 +52,6 @@ priv fn find_lru_unpinned(cache: FmtCache, dyn_start: u64) -> u64 {
     best
 }
 
-/// Returns `true` when `h` refers to an active entry with a matching generation.
-@inline
-pub fn FmtCache.is_live(cache: FmtCache, h: FmtHandle) -> bool {
-    if h.gen == 0u32 { return false }
-    let idx: u64 = h.id.to_u64()
-    idx < cache.entries.len() && cache.entries[idx].active && cache.entries[idx].gen == h.gen
-}
-
-/// Increments the eviction-protection pin count for a live handle (saturating at `u32.MAX`).
-@inline
-pub fn FmtCache.pin(mut cache: FmtCache, h: FmtHandle) -> bool {
-    if !cache.is_live(h) { return false }
-    let idx: u64 = h.id.to_u64()
-    if cache.entries[idx].pins < std.u32.MAX { cache.entries[idx].pins += 1u32 }
-    true
-}
-
-/// Decrements a non-saturated pin count for a live handle.
-@inline
-pub fn FmtCache.unpin(mut cache: FmtCache, h: FmtHandle) -> bool {
-    if !cache.is_live(h) { return false }
-    let idx: u64 = h.id.to_u64()
-    if cache.entries[idx].pins > 0u32 && cache.entries[idx].pins < std.u32.MAX { cache.entries[idx].pins -= 1u32 }
-    true
-}
-
 /// Inserts or retrieves a compiled dynamic format plan under `cache`.
 /// Entries `0..cache.const_count` and pinned entries (`pins > 0`) are never evicted.
 /// Dynamic entries are bounded by `FMT_CACHE_MAX_DYNAMIC` slots and `FMT_CACHE_MAX_BYTES`.

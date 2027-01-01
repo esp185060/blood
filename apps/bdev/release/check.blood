@@ -844,12 +844,6 @@ priv fn release_zip_u32(raw: [u8], at: u64) -> u64 {
     (binfmt.u32_le(raw, at) ?? 0u32).to_u64()
 }
 
-/// How much more a zip member may expand: the whole cap minus everything already expanded, so a
-/// member that declares no size (or lies small) can never inflate past the archive's budget.
-pub fn release_zip_inflate_cap(total_expanded: u64) -> u64 {
-    release_zip_inflate_cap_max(total_expanded, RELEASE_MAX_EXPANDED)
-}
-
 /// [[release_zip_inflate_cap]] against a caller's cap (see [[release_zip_entries_bounded]]).
 priv fn release_zip_inflate_cap_max(total_expanded: u64, max_expanded: u64) -> u64 {
     if total_expanded >= max_expanded { 0u64 } else { max_expanded - total_expanded }

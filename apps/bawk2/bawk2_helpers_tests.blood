@@ -1,0 +1,78 @@
+/// Test helpers for bawk2. Loaded only with the test batch.
+namespace bawk2;
+
+/// Clears `out` and copies the key bytes of live entry `entry_idx` into `out`.
+/// Leaves `out` empty if `entry_idx` is out of range, dead, or the empty key.
+pub fn AwkArray.copy_key_into(arr: AwkArray, entry_idx: u64, mut out: std.bytes.Bytes) {
+    out.clear()
+    if entry_idx >= arr.entry_count { return }
+    let p: u64 = entry_idx >> ARR_PAGE_SHIFT
+    let s: u64 = entry_idx & ARR_PAGE_MASK
+    if arr.tag_pages[p][s] == ARR_TAG_DEAD { return }
+    let ek: ArrKey = arr.key_pages[p][s]
+    if ek.key_len > 0u32 {
+        out.push_bytes(key_slice_at(arr.key_chunks, ek.chunk_id, ek.chunk_off, ek.key_len))
+    }
+}
+
+/// Returns `true` when `h` refers to an active entry with a matching generation.
+@inline
+pub fn FmtCache.is_live(cache: FmtCache, h: FmtHandle) -> bool {
+    if h.gen == 0u32 { return false }
+    let idx: u64 = h.id.to_u64()
+    idx < cache.entries.len() && cache.entries[idx].active && cache.entries[idx].gen == h.gen
+}
+
+/// Increments the eviction-protection pin count for a live handle (saturating at `u32.MAX`).
+@inline
+pub fn FmtCache.pin(mut cache: FmtCache, h: FmtHandle) -> bool {
+    if !cache.is_live(h) { return false }
+    let idx: u64 = h.id.to_u64()
+    if cache.entries[idx].pins < std.u32.MAX { cache.entries[idx].pins += 1u32 }
+    true
+}
+
+/// Decrements a non-saturated pin count for a live handle.
+@inline
+pub fn FmtCache.unpin(mut cache: FmtCache, h: FmtHandle) -> bool {
+    if !cache.is_live(h) { return false }
+    let idx: u64 = h.id.to_u64()
+    if cache.entries[idx].pins > 0u32 && cache.entries[idx].pins < std.u32.MAX { cache.entries[idx].pins -= 1u32 }
+    true
+}
+
+/// Runs `bawk` with safe-mode execution enforced regardless of caller flags and a caller-supplied
+/// `SipKey` (for sandboxed or freestanding hosts such as `bsh` that cannot import
+/// `std.sys.Random`), while still reading `-f` program files through the caller's `std.sys.Fs`
+/// layer (for hosts that confine `Fs` to a VFS). An explicit `-safe`, `--safe`, or `--sandbox`
+/// flag in `raw_args` still rejects `-f` program files (except `-` and, outside `--posix`,
+/// `/dev/stdin`, which read from stdin rather than opening a file).
+pub fn exec_raw_args_sandboxed(
+    prog_name: [u8],
+    raw_args: Vec<std.bytes.Bytes>,
+    key: std.crypto.SipKey,
+) -> u8 needs {
+    std.sys.Fs,
+    std.sys.Env,
+    std.sys.Stdio,
+    std.sys.Process,
+    std.sys.Clock,
+} {
+    exec_raw_args_mode(prog_name, raw_args, key, true)
+}
+
+/// Runs `bawk` with a fresh `SipKey` drawn from `std.sys.Random` (fails closed with exit 2 if
+/// entropy cannot be read).
+pub fn exec_raw_args(prog_name: [u8], raw_args: Vec<std.bytes.Bytes>) -> u8 needs {
+    std.sys.Fs,
+    std.sys.Env,
+    std.sys.Stdio,
+    std.sys.Process,
+    std.sys.Clock,
+    std.sys.Random,
+} {
+    match cli_random_sip_key() {
+        .Some(key) => exec_raw_args_seeded(prog_name, raw_args, key),
+        .None => 2u8,
+    }
+}

@@ -559,17 +559,6 @@ priv fn report(f: Fault) -> u8 needs { std.sys.Stdio, QueryHost } {
     code
 }
 
-/// Runs `bjq` in-process against caller-provided `Fs` and `Stdio` layers (no host env/clock/fds).
-pub fn exec_words_sandboxed(args: [str], stack_bytes: u64) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
-    let raw: Vec<std.bytes.Bytes> = Vec.with_capacity(args.len)
-    for arg in args {
-        let b: std.bytes.Bytes = std.bytes.Bytes.with_capacity(arg.len)
-        b.push_str(arg)
-        raw.push(b)
-    }
-    provide { SandboxHost } { exec_raw_words(raw.view_of(), stack_bytes) }
-}
-
 priv fn exec_raw_words(raw: [std.bytes.Bytes], stack_bytes: u64) -> u8 needs { std.sys.Fs, std.sys.Stdio, QueryHost } {
     try {
         let cfg = parse_raw_args_from_depth(raw, MAX_DOCUMENT_DEPTH)?

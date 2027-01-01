@@ -265,26 +265,6 @@ pub fn exec_raw_args_seeded(
     exec_raw_args_mode(prog_name, raw_args, key, false)
 }
 
-/// Runs `bawk` with safe-mode execution enforced regardless of caller flags and a caller-supplied
-/// `SipKey` (for sandboxed or freestanding hosts such as `bsh` that cannot import
-/// `std.sys.Random`), while still reading `-f` program files through the caller's `std.sys.Fs`
-/// layer (for hosts that confine `Fs` to a VFS). An explicit `-safe`, `--safe`, or `--sandbox`
-/// flag in `raw_args` still rejects `-f` program files (except `-` and, outside `--posix`,
-/// `/dev/stdin`, which read from stdin rather than opening a file).
-pub fn exec_raw_args_sandboxed(
-    prog_name: [u8],
-    raw_args: Vec<std.bytes.Bytes>,
-    key: std.crypto.SipKey,
-) -> u8 needs {
-    std.sys.Fs,
-    std.sys.Env,
-    std.sys.Stdio,
-    std.sys.Process,
-    std.sys.Clock,
-} {
-    exec_raw_args_mode(prog_name, raw_args, key, true)
-}
-
 priv fn exec_raw_args_mode(
     prog_name: [u8],
     raw_args: Vec<std.bytes.Bytes>,
@@ -429,22 +409,6 @@ priv fn exec_raw_args_mode(
                 },
             }
         },
-    }
-}
-
-/// Runs `bawk` with a fresh `SipKey` drawn from `std.sys.Random` (fails closed with exit 2 if
-/// entropy cannot be read).
-pub fn exec_raw_args(prog_name: [u8], raw_args: Vec<std.bytes.Bytes>) -> u8 needs {
-    std.sys.Fs,
-    std.sys.Env,
-    std.sys.Stdio,
-    std.sys.Process,
-    std.sys.Clock,
-    std.sys.Random,
-} {
-    match cli_random_sip_key() {
-        .Some(key) => exec_raw_args_seeded(prog_name, raw_args, key),
-        .None => 2u8,
     }
 }
 
