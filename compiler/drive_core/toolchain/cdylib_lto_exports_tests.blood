@@ -186,25 +186,25 @@ test "cdylib LTO link passes -mtls-dialect=gnu2 only for Clang 19+ x86_64 Linux 
     let plan = LinkPlan { objects: ["lib.o"], out_path: "out/libfoo.so", purpose: EmitPurpose.Release, kind: LinkKind.CDylib, export_symbols: Option.Some(["c_add"]), target: LINUX_X64_MUSL }
     for mode in [LtoMode.Thin, LtoMode.Full] {
         let knobs = LinkKnobs { lto: mode, tls_gnu2: true, lld_tlsdesc: true }
-        let argv = link_argv_with(plan.clone(), LinkInputs {}, "r.rsp", "r.tmp", lld.clone(), knobs.clone())
+        let argv = link_argv_with(plan.clone(), LinkInputs {}, "r.rsp", "r.tmp", lld, knobs.clone())
         assert argv.contains(TLS_GNU2_FLAG) && argv.contains(lto_clang_flag(mode) ?? "")
         // A linker that never reported LLVM 19+ keeps the default dialect.
-        assert !link_argv_with(plan.clone(), LinkInputs {}, "r.rsp", "r.tmp", lld.clone(), LinkKnobs { lto: mode, tls_gnu2: true }).contains(TLS_GNU2_FLAG)
+        assert !link_argv_with(plan.clone(), LinkInputs {}, "r.rsp", "r.tmp", lld, LinkKnobs { lto: mode, tls_gnu2: true }).contains(TLS_GNU2_FLAG)
         // Even stale GNU2 flags from an older compiler must not enable TLSDESC on glibc.
         let glibc = LinkPlan { target: LINUX_X64, ..plan.clone() }
         assert !link_argv_with(glibc, LinkInputs {}, "r.rsp", "r.tmp", lld, knobs).contains(TLS_GNU2_FLAG)
         // Clang 18 compiled without the dialect, so its link never names it.
-        assert !link_argv_with(plan.clone(), LinkInputs {}, "r.rsp", "r.tmp", lld.clone(), LinkKnobs { lto: mode }).contains(TLS_GNU2_FLAG)
+        assert !link_argv_with(plan.clone(), LinkInputs {}, "r.rsp", "r.tmp", lld, LinkKnobs { lto: mode }).contains(TLS_GNU2_FLAG)
         // GNU ld reads no bitcode, so the link carries no LTO codegen and no dialect.
         assert !link_argv_with(plan.clone(), LinkInputs {}, "r.rsp", "r.tmp", LinkLld.Absent, knobs.clone()).contains(TLS_GNU2_FLAG)
         for purpose in [EmitPurpose.Dev, EmitPurpose.Test] {
-            assert !link_argv_with(LinkPlan { purpose, ..plan.clone() }, LinkInputs {}, "r.rsp", "r.tmp", lld.clone(), knobs.clone()).contains(TLS_GNU2_FLAG)
+            assert !link_argv_with(LinkPlan { purpose, ..plan.clone() }, LinkInputs {}, "r.rsp", "r.tmp", lld, knobs).contains(TLS_GNU2_FLAG)
         }
         for target in [LINUX_ARM64, MACOS_ARM64, MACOS_X64, WINDOWS_X64] {
-            assert !link_argv_with(LinkPlan { target, ..plan.clone() }, LinkInputs {}, "r.rsp", "r.tmp", lld.clone(), knobs.clone()).contains(TLS_GNU2_FLAG)
+            assert !link_argv_with(LinkPlan { target, ..plan.clone() }, LinkInputs {}, "r.rsp", "r.tmp", lld, knobs).contains(TLS_GNU2_FLAG)
         }
         for kind in [LinkKind.Executable, LinkKind.HostExport, LinkKind.Dylib] {
-            assert !link_argv_with(LinkPlan { kind, ..plan.clone() }, LinkInputs {}, "r.rsp", "r.tmp", lld.clone(), knobs.clone()).contains(TLS_GNU2_FLAG)
+            assert !link_argv_with(LinkPlan { kind, ..plan.clone() }, LinkInputs {}, "r.rsp", "r.tmp", lld, knobs).contains(TLS_GNU2_FLAG)
         }
     }
     // A native-object link has nothing to codegen: no LTO, no dialect.
@@ -227,14 +227,14 @@ test "cdylib LTO gnu2 needs a probed ld.lld 19+ and caches ThinLTO beside the tr
     let probed = LinkKnobs { lto: LtoMode.Thin, tls_gnu2: true, lld_tlsdesc: true }
     for lld in [LinkLld.Versioned { ver: 23 }, LinkLld.Versioned { ver: 17 }, LinkLld.Lld, LinkLld.At { path: "/usr/lib/llvm-20/bin/ld.lld" }] {
         // The name never decides: an unprobed `ld.lld-23` keeps the default dialect and plain cache.
-        let plain = link_argv_with(plan.clone(), LinkInputs {}, "r.rsp", "r.tmp", lld.clone(), unprobed.clone())
+        let plain = link_argv_with(plan.clone(), LinkInputs {}, "r.rsp", "r.tmp", lld.clone(), unprobed)
         assert plain.contains("-flto=thin") && !plain.contains(TLS_GNU2_FLAG)
         assert plain.contains("--thinlto-cache-dir=/objs/thinlto/abc") && !plain.contains("--thinlto-cache-dir=/objs/thinlto/abc-tlsdesc")
-        assert (link_thinlto_cache_dir(plan.clone(), lld.clone(), unprobed.clone()) ?? "") == "/objs/thinlto/abc"
-        let gnu2 = link_argv_with(plan.clone(), LinkInputs {}, "r.rsp", "r.tmp", lld.clone(), probed.clone())
+        assert (link_thinlto_cache_dir(plan.clone(), lld.clone(), unprobed) ?? "") == "/objs/thinlto/abc"
+        let gnu2 = link_argv_with(plan.clone(), LinkInputs {}, "r.rsp", "r.tmp", lld.clone(), probed)
         assert gnu2.contains("-flto=thin") && gnu2.contains(TLS_GNU2_FLAG)
         assert gnu2.contains("--thinlto-cache-dir=/objs/thinlto/abc-tlsdesc") && !gnu2.contains("--thinlto-cache-dir=/objs/thinlto/abc")
-        assert (link_thinlto_cache_dir(plan.clone(), lld.clone(), probed.clone()) ?? "") == "/objs/thinlto/abc-tlsdesc"
+        assert (link_thinlto_cache_dir(plan.clone(), lld.clone(), probed) ?? "") == "/objs/thinlto/abc-tlsdesc"
         // The same identity without the dialect (or a full-LTO link, which has no cache) keeps the plain dir.
         assert (link_thinlto_cache_dir(plan.clone(), lld.clone(), LinkKnobs { lto: LtoMode.Thin, lld_tlsdesc: true }) ?? "") == "/objs/thinlto/abc"
         assert !link_argv_with(plan.clone(), LinkInputs {}, "r.rsp", "r.tmp", lld.clone(), LinkKnobs { lto: LtoMode.Full, tls_gnu2: true, lld_tlsdesc: true }).contains("--thinlto-cache-dir=/objs/thinlto/abc-tlsdesc")
@@ -252,28 +252,28 @@ test "Release cdylib strips .symtab on ELF and local symbols on Mach-O unless ke
     let elf = LinkPlan { objects: ["lib.o"], out_path: "out/libfoo.so", purpose: EmitPurpose.Release, kind: LinkKind.CDylib, export_symbols: Option.Some(["c_add"]), target: LINUX_X64 }
     let mac = LinkPlan { out_path: "out/libfoo.dylib", target: MACOS_ARM64, ..elf.clone() }
     for knobs in [LinkKnobs {}, LinkKnobs { lto: LtoMode.Thin }, LinkKnobs { lto: LtoMode.Full }] {
-        let e = link_argv_with(elf.clone(), LinkInputs {}, "r.rsp", "r.tmp", lld.clone(), knobs.clone())
+        let e = link_argv_with(elf.clone(), LinkInputs {}, "r.rsp", "r.tmp", lld, knobs.clone())
         assert e.contains("-Wl,-s") && !e.contains("-Wl,-x")
         let bfd = link_argv_with(elf.clone(), LinkInputs {}, "r.rsp", "r.tmp", LinkLld.Absent, knobs.clone())
         assert bfd.contains("-Wl,-s")
-        let m = link_argv_with(mac.clone(), LinkInputs {}, "r.filelist", "r.tmp", LinkLld.Absent, knobs.clone())
+        let m = link_argv_with(mac, LinkInputs {}, "r.filelist", "r.tmp", LinkLld.Absent, knobs.clone())
         assert m.contains("-Wl,-x") && !m.contains("-Wl,-s") && m.contains("-exported_symbols_list")
         let m_fallback = link_argv_with(LinkPlan { export_symbols: Option.None, ..mac.clone() }, LinkInputs {}, "r.filelist", "r.tmp", LinkLld.Absent, knobs.clone())
         assert m_fallback.contains("-Wl,-x") && m_fallback.contains("-Wl,-unexported_symbol,___blood_*")
-        assert !link_argv_with(LinkPlan { keep_syms: true, ..elf.clone() }, LinkInputs {}, "r.rsp", "r.tmp", lld.clone(), knobs.clone()).contains("-Wl,-s")
+        assert !link_argv_with(LinkPlan { keep_syms: true, ..elf.clone() }, LinkInputs {}, "r.rsp", "r.tmp", lld, knobs.clone()).contains("-Wl,-s")
         assert !link_argv_with(LinkPlan { keep_syms: true, ..mac.clone() }, LinkInputs {}, "r.filelist", "r.tmp", LinkLld.Absent, knobs.clone()).contains("-Wl,-x")
     }
     // BOLT needs the symbol table and ld.lld rejects --strip-all beside --emit-relocs.
     let bolt = link_argv_with(elf.clone(), LinkInputs {}, "r.rsp", "r.tmp", lld.clone(), LinkKnobs { emit_relocs: true })
     assert bolt.contains("-Wl,--emit-relocs") && !bolt.contains("-Wl,-s")
     for purpose in [EmitPurpose.Dev, EmitPurpose.Test] {
-        let e = link_argv(LinkPlan { purpose, ..elf.clone() }, LinkInputs {}, "r.rsp", "r.tmp", lld.clone())
+        let e = link_argv(LinkPlan { purpose, ..elf.clone() }, LinkInputs {}, "r.rsp", "r.tmp", lld)
         assert !e.contains("-Wl,-s")
         let m = link_argv(LinkPlan { purpose, ..mac.clone() }, LinkInputs {}, "r.filelist", "r.tmp", LinkLld.Absent)
         assert !m.contains("-Wl,-x")
     }
     for kind in [LinkKind.Dylib, LinkKind.HostExport] {
-        let e = link_argv(LinkPlan { kind, export_symbols: Option.None, ..elf.clone() }, LinkInputs {}, "r.rsp", "r.tmp", lld.clone())
+        let e = link_argv(LinkPlan { kind, export_symbols: Option.None, ..elf.clone() }, LinkInputs {}, "r.rsp", "r.tmp", lld)
         assert !e.contains("-Wl,-s")
         let m = link_argv(LinkPlan { kind, export_symbols: Option.None, ..mac.clone() }, LinkInputs {}, "r.filelist", "r.tmp", LinkLld.Absent)
         assert !m.contains("-Wl,-x")

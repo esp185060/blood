@@ -1259,10 +1259,10 @@ test "BigInt.div_rem single-limb quotient fast path handles add-back, shifts 0..
             for qv in [1u64, 2u64, 9u64, 10u64, 0x10000u64, 0x7fff_ffffu64, 0xffff_fffeu64] {
                 let qb: std.bigint.BigInt = std.bigint.BigInt.from_u64(qv)
                 let rem_in: std.bigint.BigInt = std.bigint.BigInt.from_u64(qv ^ 0x55aa_1234u64)
-                let a: std.bigint.BigInt = qb.mul(b_hi.clone()).add(rem_in.clone())
-                let (q, r) = a.div_rem(b_hi.clone())?
+                let a: std.bigint.BigInt = qb.mul(b_hi).add(rem_in.clone())
+                let (q, r) = a.div_rem(b_hi)?
                 assert q == qb && r == rem_in
-                assert a.rem(b_hi.clone())? == rem_in
+                assert a.rem(b_hi)? == rem_in
             }
             // Add-back when sh == 0 and n >= 3 (a = 2 * b_hi - 1, an == n).
             let a_eq: std.bigint.BigInt = b_hi.mul(std.bigint.BigInt.from_u64(2u64)).sub(one)

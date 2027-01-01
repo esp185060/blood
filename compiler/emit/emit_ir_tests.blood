@@ -379,8 +379,8 @@ test "emit_ir: emit_ir_native_cflags rejects response files and trailing two-arg
         (["-serialize-diagnostics"], "-serialize-diagnostics"),
     ]
     for (bad, want) in bad_cases {
-        emit_ir_expect_cflags_refused("x86_64-pc-windows-msvc", win_cc.clone(), bad.clone(), want)?
-        emit_ir_expect_cflags_refused("x86_64-unknown-linux-gnu", lin_cc.clone(), bad.clone(), want)?
+        emit_ir_expect_cflags_refused("x86_64-pc-windows-msvc", win_cc, bad.clone(), want)?
+        emit_ir_expect_cflags_refused("x86_64-unknown-linux-gnu", lin_cc, bad.clone(), want)?
     }
     let ok = emit_ir_native_cflags("x86_64-pc-windows-msvc", win_cc, ["-O3"], ["-Inative/inc-0000"])?
     assert ok.contains("-fms-runtime-lib=dll") && ok.contains("--target=x86_64-pc-windows-msvc") && ok.contains("-Inative/inc-0000")
@@ -411,8 +411,8 @@ test "emit_ir: emit_ir_files rejects hazardous c_flags before writing files and 
             (["-isystem-after"], "-isystem-after"),
         ]
         for (bad, want) in bad_cases {
-            emit_ir_expect_export_refused("x86_64-unknown-linux-gnu", lin_cc.clone(), bad.clone(), want)?
-            emit_ir_expect_export_refused("x86_64-pc-windows-msvc", win_cc.clone(), bad.clone(), want)?
+            emit_ir_expect_export_refused("x86_64-unknown-linux-gnu", lin_cc, bad.clone(), want)?
+            emit_ir_expect_export_refused("x86_64-pc-windows-msvc", win_cc, bad.clone(), want)?
         }
 
         // Valid paired two-arg flag plus -D still exports cleanly into MANIFEST.txt and bootstrap.sh.

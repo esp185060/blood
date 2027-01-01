@@ -753,7 +753,7 @@ fn entry() -> u8 {
         assert sec_run_vm(closed.clone())? == 0u64
         let fns: Vec<str> = ["has_errors", "lend_errors", "lend_parsed", "pass_file", "hold_file", "some_file", "ret_parsed", "borrow_parsed"]
         for nm in fns {
-            let ir = sec_emit_ir(closed.clone(), sec_fn_unit("sec_vix.$nm"))?
+            let ir = sec_emit_ir(closed, sec_fn_unit("sec_vix.$nm"))?
             assert ir.contains("define ")
             assert !ir.contains("__blood_retain_")
             assert !ir.contains("__blood_drop_")

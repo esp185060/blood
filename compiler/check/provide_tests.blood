@@ -811,7 +811,7 @@ test "Law S1 T0948: a platform bridge row needs a dotted std or compiler name an
     let bare = fx_sig([], blood.SigNode.Service { origin: sn_origin(blood.resolve.origin("", "compiler", 0)), ops: [], foreign: true })
     let ffi_layer = fx_sig([], blood.SigNode.Layer { services: [], self_ty: Option.None, params: [], needs: [], ambient_caps: blood.Cap.Ffi.bit() })
     for nm in ["compiler", "std", "blood"] {
-        let fixture = cs_layer_env(cs_fn_sig([]), bare.clone(), ffi_layer.clone(), Option.None, [nm.clone(), nm.clone()])
+        let fixture = cs_layer_env(cs_fn_sig([]), bare, ffi_layer, Option.None, [nm.clone(), nm.clone()])
         assert provide_caps_of(fixture, blood.SlotPath { slots: [0] }, blood.Site.Whole)? == 0u32
         assert provide_caps_of(fixture, blood.SlotPath { slots: [1] }, blood.Site.Whole)? == 0u32
         assert (provide_cost(fixture, blood.SlotPath { slots: [0] }, blood.Site.Whole)? & blood.Cap.Unsafe.bit()) != 0u32
@@ -929,7 +929,7 @@ test "Law S1 T0948: a cross-package row bridges only under its own realm's vouch
     assert provide_caps_of(sub_user, blood.SlotPath { slots: [0] }, blood.Site.Whole)? == 0u32
     assert (provide_cost(sub_user, blood.SlotPath { slots: [0] }, blood.Site.Whole)? & blood.Cap.Unsafe.bit()) != 0u32
     for bad_id in [blood.PackageId.of_root(""), std_id] {
-        let bad = pv_rows_env_trusts(raw.clone(), ffi_layer.clone(), compiler_names.clone(), app_pkg.clone(), "app.helper", "app/lib.blood", [bad_id, bad_id], [compiler_t, compiler_t])
+        let bad = pv_rows_env_trusts(raw, ffi_layer, compiler_names, app_pkg, "app.helper", "app/lib.blood", [bad_id, bad_id], [compiler_t, compiler_t])
         assert provide_caps_of(bad, blood.SlotPath { slots: [0] }, blood.Site.Whole)? == 0u32
         assert provide_caps_of(bad, blood.SlotPath { slots: [1] }, blood.Site.Whole)? == 0u32
     }
@@ -1258,14 +1258,14 @@ test "T0518: Windows PAL std.sys helpers declare needs { std.os.Libc } and fail 
         "std.sys.win_sleep_ns(1u64); ()",
     ]
     for body in calls {
-        assert cs_status_pkg(w, "namespace wl; fn main() { provide { std.os.Libc } { $body } }", "apps/wl/main.blood", "wl.main", ffi_pkg.clone(), rows.clone()) == "ok"
-        assert std.text.starts_with(cs_status_pkg(w, "namespace pure; fn f() { $body }", "pkg/pure/f.blood", "pure.f", pure_pkg.clone(), rows.clone()), "rej:service_wiring:")
-        assert std.text.starts_with(cs_status_pkg(w, "namespace pure; fn main() { $body }", "pkg/pure/main.blood", "pure.main", pure_pkg.clone(), rows.clone()), "rej:service_wiring:")
-        assert std.text.starts_with(cs_status_pkg(w, "namespace pure; fn main() { provide { std.os.Libc } { $body } }", "pkg/pure/main.blood", "pure.main", pure_pkg.clone(), rows.clone()), "rej:service_wiring:")
-        assert std.text.starts_with(cs_status_pkg(w, "namespace pure; test \"t\" { provide { std.os.Libc } { $body } }", "pkg/pure/t.blood", "pure.t", pure_pkg.clone(), rows.clone()), "rej:service_wiring:")
-        assert std.text.starts_with(cs_status_pkg(w, "namespace evil; fn f() { $body }", "$ext_root/f.blood", "evil.f", ext_pkg.clone(), rows.clone()), "rej:service_wiring:")
-        assert std.text.starts_with(cs_status_pkg(w, "namespace evil; fn f() { provide { std.os.Libc } { $body } }", "$ext_root/f.blood", "evil.f", ext_pkg.clone(), rows.clone()), "rej:service_wiring:")
-        assert std.text.starts_with(cs_status_pkg(w, "namespace wl; fn f() { $body }", "apps/wl/f.blood", "wl.f", ffi_pkg.clone(), rows.clone()), "rej:service_wiring:")
+        assert cs_status_pkg(w, "namespace wl; fn main() { provide { std.os.Libc } { $body } }", "apps/wl/main.blood", "wl.main", ffi_pkg, rows) == "ok"
+        assert std.text.starts_with(cs_status_pkg(w, "namespace pure; fn f() { $body }", "pkg/pure/f.blood", "pure.f", pure_pkg, rows), "rej:service_wiring:")
+        assert std.text.starts_with(cs_status_pkg(w, "namespace pure; fn main() { $body }", "pkg/pure/main.blood", "pure.main", pure_pkg, rows), "rej:service_wiring:")
+        assert std.text.starts_with(cs_status_pkg(w, "namespace pure; fn main() { provide { std.os.Libc } { $body } }", "pkg/pure/main.blood", "pure.main", pure_pkg, rows), "rej:service_wiring:")
+        assert std.text.starts_with(cs_status_pkg(w, "namespace pure; test \"t\" { provide { std.os.Libc } { $body } }", "pkg/pure/t.blood", "pure.t", pure_pkg, rows), "rej:service_wiring:")
+        assert std.text.starts_with(cs_status_pkg(w, "namespace evil; fn f() { $body }", "$ext_root/f.blood", "evil.f", ext_pkg, rows), "rej:service_wiring:")
+        assert std.text.starts_with(cs_status_pkg(w, "namespace evil; fn f() { provide { std.os.Libc } { $body } }", "$ext_root/f.blood", "evil.f", ext_pkg, rows), "rej:service_wiring:")
+        assert std.text.starts_with(cs_status_pkg(w, "namespace wl; fn f() { $body }", "apps/wl/f.blood", "wl.f", ffi_pkg, rows), "rej:service_wiring:")
     }
 }
 
@@ -1431,7 +1431,7 @@ test "provide_names_host preserves depth-64 soundness, skewed revisits, cycles, 
     let dense = pv_diamond_env()
     let dl = pv_diamond_layer(mut dense, 0, "app.L0")
     let us: Vec<u32> = [pv_diamond_bundle(mut dense, i, [dl], "app.U$i") for i: u64 in 0..70]
-    let vs: Vec<u32> = [pv_diamond_bundle(mut dense, 100 + i, us.clone(), "app.V$i") for i: u64 in 0..70]
+    let vs: Vec<u32> = [pv_diamond_bundle(mut dense, 100 + i, us, "app.V$i") for i: u64 in 0..70]
     let dense_top = pv_diamond_bundle(mut dense, 200, vs, "app.Top")
     dense.sigs.slot = [dense_top]
     assert pv_names_host_bundle_items(dense)?

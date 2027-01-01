@@ -99,7 +99,7 @@ test "two --rt-prefix cdylibs load RTLD_GLOBAL and link into one host, each answ
             let _ = link_objects_with(
                 LinkPlan { objects: ["$dir/$name.o"], out_path: out_lib.clone(), purpose: EmitPurpose.Test, target: host, kind: LinkKind.CDylib, export_symbols: Option.Some(["${name}_go"]), rt_prefix: name.clone() },
                 LinkInputs {},
-                cc.clone(),
+                cc,
             )?
             let nm_out = if apple { rpt_run(["nm", "-gU", out_lib.clone()]) } else { rpt_run(["nm", "-D", "--defined-only", out_lib.clone()]) }
             let Option.Some(syms) = nm_out else { assert false; return }
@@ -137,7 +137,7 @@ test "two --rt-prefix staticlibs link into one Apple app while two unprefixed on
                 let _ = link_objects_with(
                     LinkPlan { objects: ["$dir/$name.o"], out_path: out.clone(), purpose: EmitPurpose.Release, target: host, kind: LinkKind.StaticLib, export_symbols: Option.Some(["${name}_go"]), rt_prefix: pfx.clone() },
                     LinkInputs {},
-                    cc.clone(),
+                    cc,
                 )?
             }
         }

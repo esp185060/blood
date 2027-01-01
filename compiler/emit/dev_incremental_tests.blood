@@ -402,12 +402,12 @@ test "dev_select_projection and selection_patch preserve apple_objc and round-tr
             }
             let main_def = main_id ?? fail NotFound {}
             let prod = blood.query.member_product(main_def, .Link)
-            let req = di_objc_req(prod, pkg.clone(), cache_dir, target.clone())
+            let req = di_objc_req(prod, pkg.clone(), cache_dir, target)
             let cs = blood.query.QuerySession.check(move owner, req.clone())?
             assert cs.is_clean()
             let link = cs.selected_link(prod)?
             let provider = selection_provider(link.clone())
-            let sel = di_objc_selection(prod, link, target.clone(), emitter.clone(), objs_dir.clone(), tool)
+            let sel = di_objc_selection(prod, link, target, emitter, objs_dir.clone(), tool)
             let dir = DevDirectory { provider }
             let (_, projection) = dev_select_projection_layer1(mut cs, mut sel, cc.clone(), mut dir, 0, Option<str>.None, HostCacheAccess.ReadWrite, .None)?
             // Cold `dev_select_projection` routes through `.SelectionClosed` and reuses
@@ -476,7 +476,7 @@ test "dev_select_projection and selection_patch preserve apple_objc and round-tr
             assert cs2.is_clean()
             let link2 = cs2.selected_link(prod)?
             assert selection_provider(link2.clone()) == provider
-            let sel2 = di_objc_selection(prod, link2, target.clone(), emitter.clone(), objs_dir.clone(), tool)
+            let sel2 = di_objc_selection(prod, link2, target, emitter, objs_dir.clone(), tool)
             let .Some((_, patch_idx, patch_graph, patch_inputs)) = selection_patch_open(mut cs2, sel2, stream)? else { return assert false }
             assert patch_idx.apple_objc == objc
             assert patch_inputs.len() > 0
@@ -502,7 +502,7 @@ test "dev_select_projection and selection_patch preserve apple_objc and round-tr
                 let link3 = cs3.selected_link(prod)?
                 let provider3 = selection_provider(link3.clone())
                 assert provider3 != provider
-                let sel3 = di_objc_selection(prod, link3, target.clone(), emitter.clone(), objs_dir, tool)
+                let sel3 = di_objc_selection(prod, link3, target, emitter, objs_dir, tool)
                 assert selection_patch(mut cs3, sel3, stream, stream.path, 0)? is .None
                 let dir3 = DevDirectory { provider: provider3 }
                 let (_, proj3) = dev_select_projection_layer1(mut cs3, mut sel3, cc, mut dir3, 0, Option<str>.None, HostCacheAccess.ReadWrite, .None)?
@@ -984,11 +984,11 @@ test "dev_selection_image refuses a cached provider snapshot under strict standa
             if blood.ingest.vis_label(entry.name.label) == "main" { main_id = .Some(entry.id) }
         }
         let prod = blood.query.member_product(main_id ?? fail NotFound {}, .Link)
-        let req = di_objc_req(prod.clone(), pkg, cache_dir, DX_TARGET)
+        let req = di_objc_req(prod, pkg, cache_dir, DX_TARGET)
         let cs = blood.query.QuerySession.check(move owner, req)?
         defer { cs.close() }
         assert cs.is_clean()
-        let link = cs.selected_link(prod.clone())?
+        let link = cs.selected_link(prod)?
         let emitter = compiler.unit_emitter_id(blood.Hash.def(ed_hash(9791)), "")?
         let identity = BinaryIdentity { image: di_hash(92), stages: blood.drive_core.StageIds.ephemeral("di-sa"), emitter: emitter.clone(), query: di_hash(92) }
         let out = "$root/app"
@@ -1004,10 +1004,10 @@ test "dev_selection_image refuses a cached provider snapshot under strict standa
         let link_cc = "$root/cc-link"
         assert std.r#test.try_make_file_link(link_cc.clone(), t1)?
         let opts = ConductBuildOptions { target: DX_TARGET, objs_dir: objs_dir.clone(), cc_path: link_cc.clone(), dev_backend: .Some(.X64) }
-        let stream = dev_stream_for(prod.clone(), .Dev, opts.clone(), emitter.clone(), identity.image, out.clone(), true) ?? return assert false
+        let stream = dev_stream_for(prod, .Dev, opts.clone(), emitter.clone(), identity.image, out.clone(), true) ?? return assert false
         assert stream.standalone
         let contract = DevContract {
-            selection: .Single(prod.clone()), fence: di_hash(93), provider: selection_provider(link.clone()),
+            selection: .Single(prod), fence: di_hash(93), provider: selection_provider(link.clone()),
             backend: .X64, target: DX_TARGET, emitter, purpose: .Dev, clang: link_cc.clone(), cache: objs_dir, jobs: 1,
         }
         let sel = DevSelection { contract, rows: link.units.clone(), sources: Map.new() }
@@ -1317,7 +1317,7 @@ test "dev_selection_image builds and warm-updates standalone x64 programs with c
             if blood.ingest.vis_label(entry.name.label) == "main" { main_id = .Some(entry.id) }
         }
         let prod = blood.query.member_product(main_id ?? fail NotFound {}, .Link)
-        let req = di_objc_req(prod.clone(), pkg.clone(), cache_dir, DX_TARGET)
+        let req = di_objc_req(prod, pkg.clone(), cache_dir, DX_TARGET)
         let emitter = compiler.unit_emitter_id(blood.Hash.def(ed_hash(9792)), "")?
         let identity = BinaryIdentity { image: di_hash(95), stages: blood.drive_core.StageIds.ephemeral("di-sa-const"), emitter: emitter.clone(), query: di_hash(95) }
         let out = "$root/app"
@@ -1325,7 +1325,7 @@ test "dev_selection_image builds and warm-updates standalone x64 programs with c
         let ext_prov = "$root/ext-provision"
         blood.drive_core.host_setenv("BLOOD_DEV_PROVISION", ext_prov)
         let opts = ConductBuildOptions { target: DX_TARGET, objs_dir: objs_dir.clone(), host_cache: .Some(host_cache.clone()), cc_path: "/nonexistent/clang", dev_backend: .Some(.X64) }
-        let stream = dev_stream_for(prod.clone(), .Dev, opts.clone(), emitter, identity.image, out.clone(), true) ?? return assert false
+        let stream = dev_stream_for(prod, .Dev, opts.clone(), emitter, identity.image, out.clone(), true) ?? return assert false
         assert stream.standalone
 
         // Cold build: scalar + array consts, zero Clang/PATH -> exits 99.
@@ -1333,8 +1333,8 @@ test "dev_selection_image builds and warm-updates standalone x64 programs with c
             let cs1 = blood.query.QuerySession.check(move owner1, req.clone())?
             defer { cs1.close() }
             assert cs1.is_clean()
-            let link1 = cs1.selected_link(prod.clone())?
-            assert dev_selection_image(mut cs1, prod.clone(), link1.clone(), .Dev, opts.clone(), identity.clone(), out.clone(), Map.new(), move DevPackage {})? is .Some(DevPublished { image: .X64(_), .. })
+            let link1 = cs1.selected_link(prod)?
+            assert dev_selection_image(mut cs1, prod, link1.clone(), .Dev, opts.clone(), identity.clone(), out.clone(), Map.new(), move DevPackage {})? is .Some(DevPublished { image: .X64(_), .. })
             selection_provider(link1)
         }
         let cmd1 = std.sys.command(out.clone())
@@ -1355,9 +1355,9 @@ test "dev_selection_image builds and warm-updates standalone x64 programs with c
             let cs2 = blood.query.QuerySession.check(move owner2, req.clone())?
             defer { cs2.close() }
             assert cs2.is_clean()
-            let link2 = cs2.selected_link(prod.clone())?
+            let link2 = cs2.selected_link(prod)?
             assert selection_provider(link2.clone()) == prov1
-            assert dev_selection_image(mut cs2, prod.clone(), link2, .Dev, opts.clone(), identity.clone(), out.clone(), Map.new(), move DevPackage {})? is .Some(DevPublished { image: .X64(_), .. })
+            assert dev_selection_image(mut cs2, prod, link2, .Dev, opts.clone(), identity.clone(), out.clone(), Map.new(), move DevPackage {})? is .Some(DevPublished { image: .X64(_), .. })
         }
         let cmd2 = std.sys.command(out.clone())
         cmd2.env = .Some(["PATH="])

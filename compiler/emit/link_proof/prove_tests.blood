@@ -550,20 +550,20 @@ test "prove_native_inputs probes implicit C++ stdlib stems only for C++-mode POS
         // C++-mode ELF drivers (`clang++`, `c++`, `g++`) hash valid hits and reject GNU ld scripts.
         for drv in ["clang++", "x86_64-linux-gnu-c++", "g++-14", "clang-g++21"] {
             let empty = blood.drive_core.mem_files()
-            let .Some(base) = prove_native_inputs(sp.clone(), .Test, .Executable, "", "/objs", drv, cc_elf, mut empty) else { assert false; return }
+            let .Some(base) = prove_native_inputs(sp, .Test, .Executable, "", "/objs", drv, cc_elf, mut empty) else { assert false; return }
             for leaf in ["libstdc++.so", "libc++.so", "libc++.so.1", "libc++abi.a"] {
                 let (v1, v2) = if leaf.ends_with(".a") { (elf_ar1.clone(), elf_ar2.clone()) } else { (elf1.clone(), elf2.clone()) }
                 let m = blood.drive_core.mem_files()
                 blood.drive_core.disk_replace(mut m, "/u/$leaf", v1)?
-                let .Some(p1) = prove_native_inputs(sp.clone(), .Test, .Executable, "", "/objs", drv, cc_elf, mut m) else { assert false; return }
+                let .Some(p1) = prove_native_inputs(sp, .Test, .Executable, "", "/objs", drv, cc_elf, mut m) else { assert false; return }
                 assert !p1.input_digest.eq(base.input_digest)
                 blood.drive_core.disk_replace(mut m, "/u/$leaf", v2)?
-                let .Some(p2) = prove_native_inputs(sp.clone(), .Test, .Executable, "", "/objs", drv, cc_elf, mut m) else { assert false; return }
+                let .Some(p2) = prove_native_inputs(sp, .Test, .Executable, "", "/objs", drv, cc_elf, mut m) else { assert false; return }
                 assert !p2.input_digest.eq(p1.input_digest)
                 blood.drive_core.disk_replace(mut m, "/u/$leaf", ld_script)?
-                assert prove_native_inputs(sp.clone(), .Test, .Executable, "", "/objs", drv, cc_elf, mut m) is .None
+                assert prove_native_inputs(sp, .Test, .Executable, "", "/objs", drv, cc_elf, mut m) is .None
                 blood.drive_core.disk_remove(mut m, "/u/$leaf")
-                let .Some(p3) = prove_native_inputs(sp.clone(), .Test, .Executable, "", "/objs", drv, cc_elf, mut m) else { assert false; return }
+                let .Some(p3) = prove_native_inputs(sp, .Test, .Executable, "", "/objs", drv, cc_elf, mut m) else { assert false; return }
                 assert p3.input_digest.eq(base.input_digest)
             }
         }
@@ -607,16 +607,16 @@ test "prove_native_inputs probes implicit C++ stdlib stems only for C++-mode POS
         let tbd = std.bytes.of_str("--- !tapi-tbd\ncxx\n")
         for mac_drv in ["clang++", "arm64-apple-darwin-clang++21"] {
             let mm = blood.drive_core.mem_files()
-            let .Some(mb) = prove_native_inputs(sp.clone(), .Test, .Executable, "", "/objs", mac_drv, cc_mac, mut mm) else { assert false; return }
+            let .Some(mb) = prove_native_inputs(sp, .Test, .Executable, "", "/objs", mac_drv, cc_mac, mut mm) else { assert false; return }
             blood.drive_core.disk_replace(mut mm, "/u/libc++.dylib", lpt_macho64_obj(.None, b"cxx1"))?
-            let .Some(m1) = prove_native_inputs(sp.clone(), .Test, .Executable, "", "/objs", mac_drv, cc_mac, mut mm) else { assert false; return }
+            let .Some(m1) = prove_native_inputs(sp, .Test, .Executable, "", "/objs", mac_drv, cc_mac, mut mm) else { assert false; return }
             assert !m1.input_digest.eq(mb.input_digest)
             blood.drive_core.disk_replace(mut mm, "/u/libc++.dylib", lpt_macho64_obj(.None, b"cxx2"))?
-            let .Some(m2) = prove_native_inputs(sp.clone(), .Test, .Executable, "", "/objs", mac_drv, cc_mac, mut mm) else { assert false; return }
+            let .Some(m2) = prove_native_inputs(sp, .Test, .Executable, "", "/objs", mac_drv, cc_mac, mut mm) else { assert false; return }
             assert !m2.input_digest.eq(m1.input_digest)
             blood.drive_core.disk_replace(mut mm, "/u/libc++.tbd", tbd)?
-            assert prove_native_inputs(sp.clone(), .Test, .Executable, "", "/objs", mac_drv, cc_mac, mut mm) is .None
-            assert prove_native_inputs(sp.clone(), .Test, .Dylib, "", "/objs", mac_drv, cc_mac, mut mm) is .Some
+            assert prove_native_inputs(sp, .Test, .Executable, "", "/objs", mac_drv, cc_mac, mut mm) is .None
+            assert prove_native_inputs(sp, .Test, .Dylib, "", "/objs", mac_drv, cc_mac, mut mm) is .Some
         }
         // A neutral `cc` alias whose resolved binary is `g++-14` also probes C++ stdlib stems.
         let .Some((pf_cc, _)) = lp_preflight(sp, .Test, .Executable, "", "/objs", "/opt/bin/cc", cc_elf) else { assert false; return }

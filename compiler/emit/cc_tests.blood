@@ -14,7 +14,7 @@ test "only Linux scopes as-needed to implicit base libraries" {
     let mat = musl.index_of("-Wl,--as-needed") ?? musl.len()
     assert mat + 2 < musl.len() && musl[mat + 1] == "-lm" && musl[mat + 2] == "-Wl,--pop-state"
     for target in [blood.drive_core.MACOS_ARM64, blood.drive_core.WINDOWS_X64] {
-        let argv = blood.drive_core.link_argv(blood.drive_core.LinkPlan { objects: [], out_path: "app", target }, inputs.clone(), "in.rsp", "out", blood.drive_core.LinkLld.Absent)
+        let argv = blood.drive_core.link_argv(blood.drive_core.LinkPlan { objects: [], out_path: "app", target }, inputs, "in.rsp", "out", blood.drive_core.LinkLld.Absent)
         assert !argv.contains("-Wl,--as-needed") && !argv.contains("-lm") && !argv.contains("-ldl") && !argv.contains("-lpthread")
     }
     let wasm = blood.drive_core.link_wasm_argv(blood.drive_core.LinkPlan { objects: [], out_path: "app.wasm", target: blood.drive_core.WASM32_UNKNOWN }, inputs, "in.rsp", "out")
@@ -970,7 +970,7 @@ test "a Linux distribution's clang -dumpmachine vendor keeps ELF -fPIC, GNU2 TLS
         let probed = cc_identity_probed("clang 19", "$distro\n", blood.drive_core.EmitPurpose.Test, "", blood.drive_core.LtoMode.Off)
         assert probed.target == distro
         assert probed.flags.contains("-fPIC")
-        assert cc_flags_eq(probed.flags.clone(), canonical.flags.clone())
+        assert cc_flags_eq(probed.flags.clone(), canonical.flags)
         assert !cc_tls_gnu2_needed(cd, distro)
         assert emit_llvm_options(CcIdentity { version: "clang", target: distro.clone(), flags: [] }).elf
     }
@@ -3347,8 +3347,8 @@ test "probe_cc_cached falls back to generic baseline when native probe fails" {
         blood.drive_core.host_setenv("BLOOD_CPU", "native")
         let fail_ccs: Vec<str> = [exit_cc, nocc1_cc]
         for cc_path: str in fail_ccs {
-            let cc = probe_cc_cached(store.clone(), cc_path.clone(), blood.drive_core.EmitPurpose.Release)?
-            assert cc_flags_eq(cc.flags.clone(), gen_cc.flags.clone())
+            let cc = probe_cc_cached(store, cc_path.clone(), blood.drive_core.EmitPurpose.Release)?
+            assert cc_flags_eq(cc.flags.clone(), gen_cc.flags)
             for f: str in cc.flags {
                 assert !f.starts_with("-march=") && !f.starts_with("-mcpu=") && f != "-Xclang"
             }

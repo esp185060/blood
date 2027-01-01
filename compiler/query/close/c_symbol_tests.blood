@@ -236,7 +236,7 @@ test "k2 c_symbol: cohort stage_link_group matches singletons, isolates slice_co
                 for idx in 0..3 {
                     let tid = as_id(m.rows[idx].test_def)
                     let sp = member_product(tid, .Test)
-                    let sreq = csym_req([sp], pkgs.clone(), CloseTarget { triple: "aarch64-apple-darwin" }, "/cache-s-$idx", 1)
+                    let sreq = csym_req([sp], pkgs, CloseTarget { triple: "aarch64-apple-darwin" }, "/cache-s-$idx", 1)
                     std.sys.Fs.make_dir_all(sreq.cache_dir)?
                     let sc = QuerySession.check(blood.store_v2.recover_tip("/store")?, sreq)?
                     let sl = sc.selected_link(sp)?

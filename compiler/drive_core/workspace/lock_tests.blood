@@ -1245,7 +1245,7 @@ test "validate_locked_deps requires canonical official URL for DepSource.Blood" 
         ref: want_ref.clone(),
         rev: sha.clone(),
         commit: sha.clone(),
-        hash: hash.clone(),
+        hash: hash,
         path: "pkg/regex",
     }
     validate_locked_deps(pkg, PackageLock { deps: [ok_dep.clone()] })?

@@ -2448,7 +2448,7 @@ test "shard glue .k2g above 4 MiB uses a 4 MiB window and rejects single-segment
         defer { std.os.remove_all(dir) ?? () }
         let receipts = ort_zstd_receipts(dir, "objs")?
         let chunk = "  %tmp = add i64 123456789, 987654321\n"
-        let big_text = chunk.clone()
+        let big_text = chunk
         while big_text.len() <= OBJ_RECEIPT_GLUE_MAX_WINDOW {
             big_text.push(big_text.clone())
         }

@@ -1156,7 +1156,7 @@ test "atom_const_order folds unique dominating constants and falls back to seq_c
         let mo = atom_test_inst(BirOp.MakeEnum { dst: 4, enum_hash: 0, variant_idx: ok_v, fields: [] })
         let mf = atom_test_inst(BirOp.MakeEnum { dst: 1, enum_hash: 0, variant_idx: fail_v, fields: [] })
         let blks: Vec<BirBlock> = [BirBlock { id: 0, label: "entry", insts: [mo, mf, atom_test_inst(cas_pair_op.clone())], term: BirTerminator.Return { value: 2, origin: Option.None }, loop_origin: Option.None }]
-        let ir = atom_test_emit(move blks, rtys.clone(), 0, 2, cas_pair_op.clone(), LlvmTarget.Aarch64Linux)?
+        let ir = atom_test_emit(move blks, rtys, 0, 2, cas_pair_op, LlvmTarget.Aarch64Linux)?
         assert ir.contains("cmpxchg ptr %atp_0, i64 %r_2, i64 %r_2 ${want_ord}, align 8")
         cas_irs.push(ir)
     }

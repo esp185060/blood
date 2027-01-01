@@ -1117,30 +1117,30 @@ test "a macOS LTO dylib and cdylib proof follows cc_path and notices its sibling
             lpt_write("$dir/llvm/bin/ld", "ld-v1\n")?
             lpt_chmod("$dir/llvm/bin/ld", 0o755)?
             lpt_write("$dir/llvm/lib/libLTO.dylib", "lto-v1\n")?
-            let .Some(p1) = prove_native_inputs(NativeLinkSpec {}, .Release, kind, "arm64-apple-darwin", "$dir/objs", cc_path.clone(), cc.clone(), mut disk) else {
+            let .Some(p1) = prove_native_inputs(NativeLinkSpec {}, .Release, kind, "arm64-apple-darwin", "$dir/objs", cc_path, cc, mut disk) else {
                 assert false
                 return
             }
             lpt_write("$dir/llvm/bin/ld", "ld-v2 longer\n")?
             lpt_chmod("$dir/llvm/bin/ld", 0o755)?
-            let .Some(p2) = prove_native_inputs(NativeLinkSpec {}, .Release, kind, "arm64-apple-darwin", "$dir/objs", cc_path.clone(), cc.clone(), mut disk) else {
+            let .Some(p2) = prove_native_inputs(NativeLinkSpec {}, .Release, kind, "arm64-apple-darwin", "$dir/objs", cc_path, cc, mut disk) else {
                 assert false
                 return
             }
             assert !p1.input_digest.eq(p2.input_digest)
             lpt_write("$dir/llvm/lib/libLTO.dylib", "lto-v2 longer\n")?
-            let .Some(p3) = prove_native_inputs(NativeLinkSpec {}, .Release, kind, "arm64-apple-darwin", "$dir/objs", cc_path.clone(), cc.clone(), mut disk) else {
+            let .Some(p3) = prove_native_inputs(NativeLinkSpec {}, .Release, kind, "arm64-apple-darwin", "$dir/objs", cc_path, cc, mut disk) else {
                 assert false
                 return
             }
             assert !p2.input_digest.eq(p3.input_digest)
             std.os.remove_all("$dir/llvm/lib/libLTO.dylib")?
-            let .Some(p4) = prove_native_inputs(NativeLinkSpec {}, .Release, kind, "arm64-apple-darwin", "$dir/objs", cc_path.clone(), cc.clone(), mut disk) else {
+            let .Some(p4) = prove_native_inputs(NativeLinkSpec {}, .Release, kind, "arm64-apple-darwin", "$dir/objs", cc_path, cc, mut disk) else {
                 assert false
                 return
             }
             assert !p3.input_digest.eq(p4.input_digest) && !p1.input_digest.eq(p4.input_digest)
-            let .Some(p5) = prove_native_inputs(NativeLinkSpec {}, .Release, kind, "arm64-apple-darwin", "$dir/objs", cc_path.clone(), cc.clone(), mut disk) else {
+            let .Some(p5) = prove_native_inputs(NativeLinkSpec {}, .Release, kind, "arm64-apple-darwin", "$dir/objs", cc_path, cc, mut disk) else {
                 assert false
                 return
             }
@@ -2541,7 +2541,7 @@ test "prove_native_inputs preserves exact blood.native.inputs.v14 digest across 
         for leaf in ["libm.so", "libpthread.a", "libgcc_s.so.1", "libunwind.so", "libatomic.so"] {
             let v1 = if leaf.ends_with(".a") { elf_ar.clone() } else { elf_obj1.clone() }
             let v2 = if leaf.ends_with(".a") { elf_ar2.clone() } else { elf_obj2.clone() }
-            lpt_assert_implicit_cand_lifecycle(imp_sp.clone(), cc_elf.clone(), "/a\\b/lib/$leaf", elf_base.input_digest, v1, v2, ld_script.clone())?
+            lpt_assert_implicit_cand_lifecycle(imp_sp, cc_elf, "/a\\b/lib/$leaf", elf_base.input_digest, v1, v2, ld_script)?
         }
         // Adjacent `.so` and `.a` implicit candidates are both hashed (editing `.a` invalidates).
         let both_mem = blood.drive_core.mem_files()
@@ -2659,18 +2659,18 @@ test "prove_native_inputs preserves exact blood.native.inputs.v14 digest across 
         let .Some(mac_base) = prove_native_inputs(imp_sp.clone(), .Test, .Executable, "", "/objs", "clang", cc_mac, mut mac_empty) else { assert false; return }
         for leaf in ["libSystem.dylib", "libSystem.so", "libpthread.dylib", "libpthread.a"] {
             let (v1, v2) = if leaf.ends_with(".a") { (mac_ar1.clone(), mac_ar2.clone()) } else { (mac_obj1.clone(), mac_obj2.clone()) }
-            lpt_assert_implicit_cand_lifecycle(imp_sp.clone(), cc_mac.clone(), "/a\\b/lib/$leaf", mac_base.input_digest, v1, v2, a_bytes.clone())?
+            lpt_assert_implicit_cand_lifecycle(imp_sp, cc_mac, "/a\\b/lib/$leaf", mac_base.input_digest, v1, v2, a_bytes)?
         }
         // Implicit Mach-O `.tbd` stubs and umbrella/re-export load commands fail closed.
         for tbd_leaf in ["libSystem.tbd", "libpthread.tbd"] {
             let tm = blood.drive_core.mem_files()
             blood.drive_core.disk_replace(mut tm, "/a\\b/lib/$tbd_leaf", a_bytes)?
-            assert prove_native_inputs(imp_sp.clone(), .Test, .Executable, "", "/objs", "clang", cc_mac, mut tm) is .None
+            assert prove_native_inputs(imp_sp, .Test, .Executable, "", "/objs", "clang", cc_mac, mut tm) is .None
         }
         for re_cmd in [0x8000_001Fu32, 0x13u32, 0x15u32] {
             let rm = blood.drive_core.mem_files()
             blood.drive_core.disk_replace(mut rm, "/a\\b/lib/libSystem.dylib", lpt_macho64_obj(.Some(re_cmd), b"re"))?
-            assert prove_native_inputs(imp_sp.clone(), .Test, .Executable, "", "/objs", "clang", cc_mac, mut rm) is .None
+            assert prove_native_inputs(imp_sp, .Test, .Executable, "", "/objs", "clang", cc_mac, mut rm) is .None
         }
         assert prove_native_inputs(NativeLinkSpec { inputs: blood.drive_core.LinkInputs { ld_flags: ["-libpath:"] } }, .Test, .Executable, "", "/objs", "clang.exe", cc_win, mut win_mem) is .None
         assert prove_native_inputs(NativeLinkSpec { inputs: blood.drive_core.LinkInputs { ld_flags: ["/LIBPATH:"] } }, .Test, .Executable, "", "/objs", "clang.exe", cc_win, mut win_mem) is .None

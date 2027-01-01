@@ -333,7 +333,7 @@ test "variants_shaped matches option_shaped and result_shaped by field count" {
     let v1 = blood.SigVariant { name: "Has", fields: [f.clone()] }
     let v2 = blood.SigVariant { name: "Two", fields: [f.clone(), f.clone()] }
     assert variants_shaped([v0.clone(), v1.clone()]) && variants_shaped([v1.clone(), v0.clone()]) && variants_shaped([v1.clone(), v1.clone()])
-    assert !variants_shaped([v0.clone(), v0.clone()]) && !variants_shaped([v1.clone(), v2.clone()]) && !variants_shaped([v1.clone()]) && !variants_shaped([v0.clone(), v1.clone(), v1.clone()])
+    assert !variants_shaped([v0.clone(), v0.clone()]) && !variants_shaped([v1.clone(), v2]) && !variants_shaped([v1.clone()]) && !variants_shaped([v0.clone(), v1.clone(), v1.clone()])
 }
 
 /// A deferred call is checked with the row it had then: `?`, `try f()` and `??` decided from it,

@@ -249,7 +249,7 @@ test "drive test_runner: LinkLld.Absent and non-Clang drivers expand ELF .deplib
         lib_dirs: ["/usr/local/lib"]
         ld_flags: ["-lxcb", "-l", "xkbcommon"]
     }
-    let exe = LinkPlan { objects: ["/o/app.o"], out_path: "out/app", target: elf.clone() }
+    let exe = LinkPlan { objects: ["/o/app.o"], out_path: "out/app", target: elf }
     let bad_exe = try { let _ = link_inputs_with_elf_deplibs(exe.clone(), undeclared.clone(), mut disk, false)?; "" } catch {
         LinkFault.Cc { stderr, .. } => stderr
         _ => ?
@@ -270,7 +270,7 @@ test "drive test_runner: LinkLld.Absent and non-Clang drivers expand ELF .deplib
     assert !argv.contains("-fuse-ld=lld") && !argv.contains("-fuse-ld=lld-23") && !argv.contains("-Wl,--no-dependent-libraries")
     assert argv.contains("-lwgpu_native") && argv.contains("-lwayland-client") && argv.contains("-lm")
     // Dylib skips native_objs, matching link_rsp_text (so wayland-client from ui.o is excluded).
-    let dylib = LinkPlan { objects: ["/o/app.o"], out_path: "out/p.so", kind: LinkKind.Dylib, target: elf.clone() }
+    let dylib = LinkPlan { objects: ["/o/app.o"], out_path: "out/p.so", kind: LinkKind.Dylib, target: elf }
     let dmerged = link_inputs_with_elf_deplibs(dylib, partial, mut disk, true)?
     assert str_vec_eq(dmerged.libs, ["wgpu_native", "m"])
     // optional=<lib> allowlists and materializes .deplibs only when an object actually requests them.
@@ -286,7 +286,7 @@ test "drive test_runner: LinkLld.Absent and non-Clang drivers expand ELF .deplib
     assert str_vec_eq(opt_bfd.libs.clone(), ["wgpu_native", "m", "wayland-client"])
     // Headless build (no .deplibs): optional entries are stripped cleanly.
     disk_replace(mut disk, "/o/stub.o", make_elf64_obj(true, 64, false, []))?
-    let stub_plan = LinkPlan { objects: ["/o/stub.o"], out_path: "out/stub", target: elf.clone() }
+    let stub_plan = LinkPlan { objects: ["/o/stub.o"], out_path: "out/stub", target: elf }
     let stub_inputs = LinkInputs { libs: ["m", "optional=wayland-client", "optional=wgpu_native"] }
     let stub_lld = link_inputs_with_elf_deplibs(stub_plan, stub_inputs.clone(), mut disk, false)?
     assert str_vec_eq(stub_lld.libs, ["m"])
@@ -469,20 +469,20 @@ test "drive test_runner: link_inputs_with_elf_deplibs fails closed on compressed
     disk_replace(mut disk, "/o/comp.o", make_elf64_obj(true, 64, false, [
         Elf64SynthSec { sh_type: binfmt.SHT_LLVM_DEPENDENT_LIBRARIES, sh_flags: ELF_SHF_COMPRESSED, payload: cstrs_bytes(["ok"]) },
     ]))?
-    let e_comp = deplib_reject_err(LinkPlan { objects: ["/o/comp.o"], out_path: "out/a", target: elf.clone() }, base_in.clone(), mut disk, true)
+    let e_comp = deplib_reject_err(LinkPlan { objects: ["/o/comp.o"], out_path: "out/a", target: elf }, base_in.clone(), mut disk, true)
     assert e_comp.contains("compressed ELF .deplibs")
 
     // 2. Leading '-' flag injection entry is rejected.
     disk_replace(mut disk, "/o/flag.o", make_elf64_obj(true, 64, false, [
         Elf64SynthSec { sh_type: binfmt.SHT_LLVM_DEPENDENT_LIBRARIES, sh_flags: 0x30u64, payload: cstrs_bytes(["-Wl,--plugin,evil.so"]) },
     ]))?
-    assert deplib_reject_err(LinkPlan { objects: ["/o/flag.o"], out_path: "out/a", target: elf.clone() }, base_in.clone(), mut disk, true).contains("malformed ELF .deplibs")
+    assert deplib_reject_err(LinkPlan { objects: ["/o/flag.o"], out_path: "out/a", target: elf }, base_in.clone(), mut disk, true).contains("malformed ELF .deplibs")
 
     // 3. Leading '@' response-file entry is rejected.
     disk_replace(mut disk, "/o/rsp.o", make_elf64_obj(true, 64, false, [
         Elf64SynthSec { sh_type: binfmt.SHT_LLVM_DEPENDENT_LIBRARIES, sh_flags: 0x30u64, payload: cstrs_bytes(["@evil.rsp"]) },
     ]))?
-    assert deplib_reject_err(LinkPlan { objects: ["/o/rsp.o"], out_path: "out/a", target: elf.clone() }, base_in.clone(), mut disk, false).contains("malformed ELF .deplibs")
+    assert deplib_reject_err(LinkPlan { objects: ["/o/rsp.o"], out_path: "out/a", target: elf }, base_in.clone(), mut disk, false).contains("malformed ELF .deplibs")
 
     // 3b. Leading ':' entry is rejected even when declared in manifest libs.
     let colon_b = make_elf64_obj(true, 64, false, [Elf64SynthSec {
@@ -500,23 +500,23 @@ test "drive test_runner: link_inputs_with_elf_deplibs fails closed on compressed
     disk_replace(mut disk, "/o/ctl.o", make_elf64_obj(true, 64, false, [
         Elf64SynthSec { sh_type: binfmt.SHT_LLVM_DEPENDENT_LIBRARIES, sh_flags: 0x30u64, payload: [97u8, 1u8, 98u8, 0u8] },
     ]))?
-    assert deplib_reject_err(LinkPlan { objects: ["/o/ctl.o"], out_path: "out/a", target: elf.clone() }, base_in.clone(), mut disk, true).contains("malformed ELF .deplibs")
+    assert deplib_reject_err(LinkPlan { objects: ["/o/ctl.o"], out_path: "out/a", target: elf }, base_in.clone(), mut disk, true).contains("malformed ELF .deplibs")
     disk_replace(mut disk, "/o/del.o", make_elf64_obj(true, 64, false, [
         Elf64SynthSec { sh_type: binfmt.SHT_LLVM_DEPENDENT_LIBRARIES, sh_flags: 0x30u64, payload: [97u8, 0x7fu8, 0u8] },
     ]))?
-    assert deplib_reject_err(LinkPlan { objects: ["/o/del.o"], out_path: "out/a", target: elf.clone() }, base_in.clone(), mut disk, true).contains("malformed ELF .deplibs")
+    assert deplib_reject_err(LinkPlan { objects: ["/o/del.o"], out_path: "out/a", target: elf }, base_in.clone(), mut disk, true).contains("malformed ELF .deplibs")
 
     // 5. Invalid UTF-8 entry is rejected.
     disk_replace(mut disk, "/o/utf8.o", make_elf64_obj(true, 64, false, [
         Elf64SynthSec { sh_type: binfmt.SHT_LLVM_DEPENDENT_LIBRARIES, sh_flags: 0x30u64, payload: [0xffu8, 0xfeu8, 0u8] },
     ]))?
-    assert deplib_reject_err(LinkPlan { objects: ["/o/utf8.o"], out_path: "out/a", target: elf.clone() }, base_in.clone(), mut disk, true).contains("invalid UTF-8")
+    assert deplib_reject_err(LinkPlan { objects: ["/o/utf8.o"], out_path: "out/a", target: elf }, base_in.clone(), mut disk, true).contains("invalid UTF-8")
 
     // 6. Unterminated trailing entry is rejected.
     disk_replace(mut disk, "/o/unterm.o", make_elf64_obj(true, 64, false, [
         Elf64SynthSec { sh_type: binfmt.SHT_LLVM_DEPENDENT_LIBRARIES, sh_flags: 0x30u64, payload: [111u8, 107u8] },
     ]))?
-    assert deplib_reject_err(LinkPlan { objects: ["/o/unterm.o"], out_path: "out/a", target: elf.clone() }, base_in.clone(), mut disk, true).contains("unterminated ELF .deplibs")
+    assert deplib_reject_err(LinkPlan { objects: ["/o/unterm.o"], out_path: "out/a", target: elf }, base_in.clone(), mut disk, true).contains("unterminated ELF .deplibs")
 
     // 7. Out-of-bounds .deplibs section is rejected.
     let oob = make_elf64_obj(true, 64, false, [
@@ -526,14 +526,14 @@ test "drive test_runner: link_inputs_with_elf_deplibs fails closed on compressed
     write_u64_at(mut oob, sh1 + 24, oob.len() - 1, true)
     write_u64_at(mut oob, sh1 + 32, 4u64, true)
     disk_replace(mut disk, "/o/oob.o", oob)?
-    assert deplib_reject_err(LinkPlan { objects: ["/o/oob.o"], out_path: "out/a", target: elf.clone() }, base_in.clone(), mut disk, true).contains("out-of-bounds")
+    assert deplib_reject_err(LinkPlan { objects: ["/o/oob.o"], out_path: "out/a", target: elf }, base_in.clone(), mut disk, true).contains("out-of-bounds")
 
     // 8. Missing/unreadable object and malformed ELF header are rejected.
-    assert deplib_reject_err(LinkPlan { objects: ["/o/missing.o"], out_path: "out/a", target: elf.clone() }, base_in.clone(), mut disk, true).contains("unreadable ELF input")
+    assert deplib_reject_err(LinkPlan { objects: ["/o/missing.o"], out_path: "out/a", target: elf }, base_in.clone(), mut disk, true).contains("unreadable ELF input")
     let elf32 = make_elf64_obj(true, 64, false, [])
     elf32[4] = 1u8
     disk_replace(mut disk, "/o/elf32.o", elf32)?
-    assert deplib_reject_err(LinkPlan { objects: ["/o/elf32.o"], out_path: "out/a", target: elf.clone() }, base_in.clone(), mut disk, true).contains("malformed or unsupported ELF header")
+    assert deplib_reject_err(LinkPlan { objects: ["/o/elf32.o"], out_path: "out/a", target: elf }, base_in.clone(), mut disk, true).contains("malformed or unsupported ELF header")
 
     // 9. Static archive (.a) members are inspected strictly (undeclared/compressed rejected, declared allowed, thin rejected).
     let good_m = make_elf64_obj(true, 64, false, [
@@ -551,10 +551,10 @@ test "drive test_runner: link_inputs_with_elf_deplibs fails closed on compressed
     disk_replace(mut disk, "/o/libgood.a", ar_ok)?
     disk_replace(mut disk, "/o/libbad.a", ar_bad)?
     disk_replace(mut disk, "/o/libthin.a", [33u8, 60u8, 116u8, 104u8, 105u8, 110u8, 62u8, 10u8])?
-    let res_ar = link_inputs_with_elf_deplibs(LinkPlan { objects: [], out_path: "out/a", target: elf.clone() }, LinkInputs { native_objs: ["/o/libgood.a"], libs: ["m", "optional=ok"] }, mut disk, true)?
+    let res_ar = link_inputs_with_elf_deplibs(LinkPlan { objects: [], out_path: "out/a", target: elf }, LinkInputs { native_objs: ["/o/libgood.a"], libs: ["m", "optional=ok"] }, mut disk, true)?
     assert str_vec_eq(res_ar.libs, ["ok", "m"])
-    assert deplib_reject_err(LinkPlan { objects: [], out_path: "out/a", target: elf.clone() }, LinkInputs { native_objs: ["/o/libbad.a"], libs: ["m"] }, mut disk, true).contains("sneaky")
-    assert deplib_reject_err(LinkPlan { objects: [], out_path: "out/a", target: elf.clone() }, LinkInputs { native_objs: ["/o/libthin.a"], libs: ["m"] }, mut disk, true).contains("thin archive")
+    assert deplib_reject_err(LinkPlan { objects: [], out_path: "out/a", target: elf }, LinkInputs { native_objs: ["/o/libbad.a"], libs: ["m"] }, mut disk, true).contains("sneaky")
+    assert deplib_reject_err(LinkPlan { objects: [], out_path: "out/a", target: elf }, LinkInputs { native_objs: ["/o/libthin.a"], libs: ["m"] }, mut disk, true).contains("thin archive")
 
     // 10. Real-disk disk_read_at path also fails closed on compressed, unterminated, invalid-UTF-8, and missing objects.
     provide { std.os.Libc } {
@@ -574,8 +574,8 @@ test "drive test_runner: link_inputs_with_elf_deplibs fails closed on compressed
         let e_rcolon = deplib_reject_err(rcolon_plan, colon_in, mut rdisk, true)
         assert e_rcolon.contains("malformed ELF .deplibs")
         assert e_rcolon.contains(":")
-        assert deplib_reject_err(LinkPlan { objects: ["$dir/comp.o"], out_path: "$dir/a", target: elf.clone() }, base_in.clone(), mut rdisk, true).contains("compressed ELF .deplibs")
-        assert deplib_reject_err(LinkPlan { objects: ["$dir/unterm.o"], out_path: "$dir/a", target: elf.clone() }, base_in.clone(), mut rdisk, false).contains("unterminated ELF .deplibs")
+        assert deplib_reject_err(LinkPlan { objects: ["$dir/comp.o"], out_path: "$dir/a", target: elf }, base_in.clone(), mut rdisk, true).contains("compressed ELF .deplibs")
+        assert deplib_reject_err(LinkPlan { objects: ["$dir/unterm.o"], out_path: "$dir/a", target: elf }, base_in.clone(), mut rdisk, false).contains("unterminated ELF .deplibs")
         assert deplib_reject_err(LinkPlan { objects: ["$dir/nope.o"], out_path: "$dir/a", target: elf }, base_in.clone(), mut rdisk, true).contains("unreadable ELF input")
 
         // Large real-disk ELF64 object (> 128 KiB padded section) and static archive (with `/`, `//`
