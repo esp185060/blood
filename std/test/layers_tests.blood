@@ -351,6 +351,12 @@ test "TlsRoots.Test seeds PEM, DER, and errors, and isolates nested and sequenti
     }
 }
 
+/// Run the same clock operation on live, fixed and controllable fork workers.
+priv fn worker_time_after(delay: std.time.Duration) -> u64 needs { std.sys.Clock } {
+    std.sys.Clock.sleep(delay)
+    std.sys.Clock.now()
+}
+
 priv fn clock_fork_now() -> u64 needs { std.sys.Clock, std.tasks.Tasks } {
     scope {
         let t: std.tasks.Task<u64, std.tasks.NoError> = fork { std.sys.Clock.now() }
@@ -366,8 +372,7 @@ test "std.sys.Clock and ClockCtrl are shareable across PoolTasks fork workers" {
         let t0: u64 = std.sys.Clock.now()
         let (mon, wall_ns, zone_ok): (u64, i64, bool) = scope {
             let a: std.tasks.Task<u64, std.tasks.NoError> = fork {
-                std.sys.Clock.sleep(std.time.nanos(0u64))
-                std.sys.Clock.now()
+                worker_time_after(std.time.nanos(0u64))
             }
             let b: std.tasks.Task<i64, std.tasks.NoError> = fork { std.sys.Clock.wall().ns }
             let c: std.tasks.Task<bool, std.tasks.NoError> = fork {
@@ -391,8 +396,7 @@ test "std.sys.Clock and ClockCtrl are shareable across PoolTasks fork workers" {
         assert clock_fork_now() == 0u64
         let ok: bool = scope {
             let t: std.tasks.Task<bool, std.tasks.NoError> = fork {
-                std.sys.Clock.sleep(std.time.seconds(1))
-                std.sys.Clock.now() == 0u64 && std.sys.Clock.wall().ns == 0i64
+                worker_time_after(std.time.seconds(1)) == 0u64 && std.sys.Clock.wall().ns == 0i64
             }
             std.tasks.Task.join<bool, std.tasks.NoError>(move t).ok() ?? false
         }
@@ -403,8 +407,7 @@ test "std.sys.Clock and ClockCtrl are shareable across PoolTasks fork workers" {
         assert clock_fork_now() == 100u64
         let (ok_a, ok_b): (bool, bool) = scope {
             let a: std.tasks.Task<bool, std.tasks.NoError> = fork {
-                std.sys.Clock.sleep(std.time.nanos(25u64))
-                std.sys.Clock.now() >= 125u64
+                worker_time_after(std.time.nanos(25u64)) >= 125u64
             }
             let b: std.tasks.Task<bool, std.tasks.NoError> = fork {
                 std.sys.Clock.Test.advance(std.time.nanos(40u64))
