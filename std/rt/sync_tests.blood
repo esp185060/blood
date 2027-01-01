@@ -13378,11 +13378,12 @@ test "pool_env_run_linux path mode closes fd on normal and trap unwind and avoid
             let opened_path = "/proc/${pid}/fd/${fd_opened}"
             let alive_code: i32 = -1
             let opened_code: i32 = -1
-            for _ in 0..500 {
-                alive_code = std.os.lstat_bytes_code(std.bytes.of_str(alive_path), mut st_alive)
-                opened_code = std.os.lstat_bytes_code(std.bytes.of_str(opened_path), mut st_opened)
-                if alive_code == 0 && opened_code == std.os.ENOENT { break }
-                provide { std.sys.Clock.Live } { std.sys.Clock.sleep(std.time.millis(1)) }
+            let observed_close = provide { std.sys.Clock.Live } {
+                std.r#test.wait_until(std.time.millis(500)) {
+                    alive_code = std.os.lstat_bytes_code(std.bytes.of_str(alive_path), mut st_alive)
+                    opened_code = std.os.lstat_bytes_code(std.bytes.of_str(opened_path), mut st_opened)
+                    alive_code == 0 && opened_code == std.os.ENOENT
+                }
             }
 
             // Drain the pipe so the child unblocks from `rt_trap` and exits; stop stripping `.`
@@ -13411,7 +13412,7 @@ test "pool_env_run_linux path mode closes fd on normal and trap unwind and avoid
             let status = std.r#test.wait_status(pid)?
             let tail = std.bytes.to_str(tail_bytes.view_of())?
             std.r#test.assert_msg(
-                got_fd == 8 && fd_opened >= 0 && alive_code == 0 && opened_code == std.os.ENOENT
+                got_fd == 8 && fd_opened >= 0 && observed_close && alive_code == 0 && opened_code == std.os.ENOENT
                     && pool_fork_trap_died(status, tail) && tail.contains("step_budget_exceeded"),
                 "status=${status} got_fd=${got_fd} fd_opened=${fd_opened} alive=${alive_code} opened=${opened_code} tail=${tail}",
             )

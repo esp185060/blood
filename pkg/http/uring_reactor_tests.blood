@@ -688,7 +688,9 @@ test "uring: live max_conns default queue_at_cap=false closes excess immediately
 
                     // After c1 closes, retry briefly until its FIN and async poll cancel free the
                     // sole slot, then confirm the listener accepts and serves c3.
-                    while std.sys.Clock.now() < dl {
+                    let budget = std.time.nanos(dl.saturating_sub(std.sys.Clock.now()))
+                    let served = std.r#test.wait_until(budget, std.time.millis(2)) {
+                        if std.sys.Clock.now() >= dl { return false }
                         let c3: std.os.Fd = ur_test_connect(port)?
                         defer { std.sys.Net.close(move c3) ?? () }
                         let b3: std.bytes.Bytes = std.bytes.Bytes.new()
@@ -703,10 +705,10 @@ test "uring: live max_conns default queue_at_cap=false closes excess immediately
                             if t3.starts_with("HTTP/1.1 200 ") && t3.ends_with("\r\n\r\nitem:4") {
                                 let _ = checks.fetch_add(4u64, std.sync.Ordering.AcqRel)
                             }
-                            break
-                        }
-                        std.sys.Clock.sleep(std.time.Duration { ns: 2_000_000 })
-                    }
+                            true
+                        } else { false }
+                    }?
+                    if !served { fail std.sys.io(std.sys.IoKind.TimedOut, "connection slot not released") }
                 }
                 let s_err: Option<std.sys.IoError> = provide { UrTestApp } {
                     let router: Router = ur_compile_test_router()

@@ -163,7 +163,7 @@ test "cache switches follow command-line order" {
 test "an opted-in walk saves mapped file and directory hits and rejects stale ones" {
     if std.os.target_os() >= 2 { return }
     provide {
-        std.sys.SystemFs, std.os.Libc, std.sys.Clock.Live,
+        std.sys.SystemFs, std.os.Libc, std.sys.Clock.Test,
         std.sys.Env.Test, std.sys.Stdio.Null,
         std.tasks.Tasks.Deterministic, walk.DarwinBulkSys,
     } {
@@ -177,10 +177,36 @@ test "an opted-in walk saves mapped file and directory hits and rejects stale on
         let opts = t_opts(["--cache", "--no-ignore", "foo", root.clone()])?
         let engine = Engine.new(opts)?
 
-        // Cross only the fixture's current second, plus one coarse filesystem clock tick.
-        // Both the file and its directory must predate the real generation cutoff.
-        let now = std.time.wall_ns().to_u64()
-        std.sys.Clock.sleep(std.time.nanos(1_000_000_000 - now % 1_000_000_000 + 10_000_000))
+        // Compare with real inode timestamps. The generation must be written on
+        // a later filesystem tick, even when the host adjusts its wall clock.
+        let parent = std.os.DirFd.open_dir(tmp)?
+        defer std.os.DirFd.close_quiet(move parent)
+        let file_st = parent.fstatat("root/sub/a", 0)?
+        let dir_st = parent.fstatat("root/sub", 0)?
+        let .Some(fm) = stamp(std.sys.stat_mtime(file_st)) else { assert false; return }
+        let .Some(fc) = stamp(std.sys.stat_ctime(file_st)) else { assert false; return }
+        let .Some(dm) = stamp(std.sys.stat_mtime(dir_st)) else { assert false; return }
+        let .Some(dc) = stamp(std.sys.stat_ctime(dir_st)) else { assert false; return }
+        let file_stamp = std.num.max<u64>(fm, fc)
+        let latest = std.num.max<u64>(file_stamp, std.num.max<u64>(dm, dc))
+        let crossed = provide { std.sys.Clock.Live } {
+            std.r#test.wait_until(std.time.millis(1100), std.time.millis(10)) {
+                let _ = t_text(tmp, "tick", "x")?
+                let st = parent.fstatat("tick", 0)?
+                (stamp(std.sys.stat_mtime(st)) ?? 0u64) > latest
+            }?
+        }
+        assert crossed
+
+        // Exercise both sides of the production whole-second cutoff without
+        // assuming realtime advances at the rate of the monotonic timer.
+        std.sys.Clock.Test.advance(std.time.nanos(file_stamp))
+        let (recent, recent_map) = open_fragments(opts, engine)
+        defer { let _ = try std.ReadMap.close(move recent_map); () }
+        let .Some(racy) = recent else { assert false; return }
+        assert fragment_key(racy, file_st) is .None
+        let cutoff = (latest / 1_000_000_000 + 1) * 1_000_000_000
+        std.sys.Clock.Test.advance(std.time.nanos(cutoff - file_stamp))
         let (cold, empty) = open_fragments(opts, engine)
         defer { let _ = try std.ReadMap.close(move empty); () }
         assert cold is .Some
@@ -199,6 +225,7 @@ test "an opted-in walk saves mapped file and directory hits and rejects stale on
         let (warm, mapped) = open_fragments(env_opts, engine)
         defer { let _ = try std.ReadMap.close(move mapped); () }
         let .Some(c) = warm else { assert false; return }
+        assert c.before == cutoff && c.header_before == cutoff
         assert c.has_loaded && c.row_count == 1
         assert c.dir_has_loaded && c.dir_count == 1
         let bytes = std.ReadMap.view_of(mapped)
