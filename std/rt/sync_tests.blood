@@ -11976,11 +11976,14 @@ test "spin_loop_hint, pool_spin_pause, and once_spin_or_park advance cleanly" {
 test "pool_spin_pause caps step count above POOL_SPIN_PAUSE_MAX" {
     spin_pause_zero_fits()
     let (d_zero, d_cap, d_over, d_big, d_max) = spin_pause_capped_steps()
+    // Huge values take the same path even when step counters are disabled.
+    assert d_big == d_over
+    assert d_max == d_over
     if d_zero > 0 {
         assert d_cap > d_zero
         assert d_over > d_zero
-        assert d_big == d_over
-        assert d_max == d_over
+    } else {
+        assert d_cap == 0 && d_over == 0
     }
 }
 

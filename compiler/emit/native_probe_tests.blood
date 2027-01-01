@@ -2759,6 +2759,11 @@ test "native_probe: np_literal_operands_scan ignores commented and quoted __has_
 }
 
 test "native_probe: non-literal local include fails closed with external dotdot depfile entry" {
+    provide { std.os.Libc } {
+        // With no parent traversals the directness check requires no platform paths.
+        let clean_memo = NativeProbeMemo.new()
+        assert np_dotdots_all_direct(["src"], [], ["src/main.c"], [], Set.new<str>(), mut clean_memo)
+    }
     if std.os.target_os() < 2u8 {
         provide { std.os.Libc } {
             let ext_raw = "/usr/lib/clang/23/include/../include/stddef.h"
