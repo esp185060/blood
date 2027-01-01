@@ -249,7 +249,7 @@ priv fn failure_distinct_row(env: Env, row: Vec<blood.SlotPath>, at: blood.Site)
             if !has_fwd { out.push(p.clone()) }
             continue
         }
-        let seen = for q in out { if !q.forwarded && same_effect(env, p.clone(), q.clone(), at)? { break true } } else { false }
+        let seen = for q in out { if !q.forwarded && same_effect(env, p, q.clone(), at)? { break true } } else { false }
         if !seen { out.push(p.clone()) }
     }
     out

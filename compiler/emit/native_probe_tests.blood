@@ -1065,7 +1065,7 @@ test "native preflight rejects @file response flags, trailing extended two-arg f
                     c_flags: [trailing[i].clone()],
                     include_dirs: ["$dir/safe_inc", "$dir/with_fifo"],
                 },
-                "$dir/objs_t_$i", wrap_cc, cpu_cc, tflag.clone(), purpose,
+                "$dir/objs_t_$i", wrap_cc, cpu_cc, tflag, purpose,
             )
             npt_expect_preflight_einval(plan, log_path, mut disk)?
         }
@@ -2152,7 +2152,7 @@ test "local system_header pragmas, local -isystem clock macros, and non-adjacent
         for idx in 0..sh_cases.len() {
             let (spath, body) = sh_cases[idx]
             npt_write(spath.clone(), body.clone())?
-            let sp = NativePlan.for_spec(NativeLinkSpec { c_sources: [spath.clone()] }, "$dir/objs-sh-$idx", quiet_cc.clone(), cc, tflag.clone(), .Test)
+            let sp = NativePlan.for_spec(NativeLinkSpec { c_sources: [spath.clone()] }, "$dir/objs-sh-$idx", quiet_cc, cc, tflag, .Test)
             let (sj, _) = native_jobs_with_stats(sp, mut disk, true)?
             assert sj[0].date_time && sj[0].force && sj[0].uncertain
         }

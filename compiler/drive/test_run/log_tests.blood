@@ -812,7 +812,7 @@ test "test_run_log: serializes saves via run.lock and retries read_latest on con
                 let d3 = std.path.join_in(std.path.host_flavor(), root.clone(), "retry-exhaust")
                 let total = TEST_RUN_LOG_READ_RETRIES + 1u64
                 for i in 1u64..(total + 2u64) {
-                    assert test_run_log_save(d3.clone(), trl_ok_log(i))
+                    assert test_run_log_save(d3, trl_ok_log(i))
                 }
                 TrlDropCtl.reset(total)
                 assert test_run_log_read_latest_hooked(d3) is TestRunLoad.Invalid { .. }

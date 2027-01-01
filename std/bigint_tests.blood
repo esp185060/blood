@@ -503,9 +503,8 @@ test "div_rem preserves q times b plus r and the dividend sign across a sign mat
     ]
     let checked: u64 = 0
     for i in 0..bases.len() {
-        for j in 0..bases.len() {
-            let a: std.bigint.BigInt = bases[i].clone()
-            let b: std.bigint.BigInt = bases[j].clone()
+        let a: std.bigint.BigInt = bases[i].clone()
+        for b in bases {
             assert div_holds(a, b)?
             assert div_holds(a.neg(), b)?
             assert div_holds(a, b.neg())?
@@ -796,9 +795,8 @@ test "two's-complement bitwise ops sign-extend mismatched limb widths" {
     ]
     let checked: u64 = 0
     for i in 0..vals.len() {
-        for j in 0..vals.len() {
-            let a: std.bigint.BigInt = vals[i].clone()
-            let b: std.bigint.BigInt = vals[j].clone()
+        let a: std.bigint.BigInt = vals[i].clone()
+        for b in vals {
             assert a.bit_and(b) == b.bit_and(a)
             assert a.bit_or(b) == b.bit_or(a)
             assert a.bit_xor(b) == b.bit_xor(a)

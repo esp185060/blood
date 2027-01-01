@@ -2539,9 +2539,12 @@ test "prove_native_inputs preserves exact blood.native.inputs.v14 digest across 
         let elf_empty = blood.drive_core.mem_files()
         let .Some(elf_base) = prove_native_inputs(imp_sp.clone(), .Test, .Executable, "", "/objs", "clang", cc_elf, mut elf_empty) else { assert false; return }
         for leaf in ["libm.so", "libpthread.a", "libgcc_s.so.1", "libunwind.so", "libatomic.so"] {
-            let v1 = if leaf.ends_with(".a") { elf_ar.clone() } else { elf_obj1.clone() }
-            let v2 = if leaf.ends_with(".a") { elf_ar2.clone() } else { elf_obj2.clone() }
-            lpt_assert_implicit_cand_lifecycle(imp_sp, cc_elf, "/a\\b/lib/$leaf", elf_base.input_digest, v1, v2, ld_script)?
+            let path = "/a\\b/lib/$leaf"
+            if leaf.ends_with(".a") {
+                lpt_assert_implicit_cand_lifecycle(imp_sp, cc_elf, path, elf_base.input_digest, elf_ar, elf_ar2, ld_script)?
+            } else {
+                lpt_assert_implicit_cand_lifecycle(imp_sp, cc_elf, path, elf_base.input_digest, elf_obj1, elf_obj2, ld_script)?
+            }
         }
         // Adjacent `.so` and `.a` implicit candidates are both hashed (editing `.a` invalidates).
         let both_mem = blood.drive_core.mem_files()

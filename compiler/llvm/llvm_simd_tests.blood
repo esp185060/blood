@@ -3497,15 +3497,14 @@ test "BoundsPolicy.Unchecked elides bounds traps across all six SIMD LaneOp and 
                 let abi = for_function(m, mut memo.abi, f)
                 let own: FnOwnership = match f.counted { Option.Some(o) => o, Option.None => FnOwnership { slots: [], regs: [], blocks: [] } }
                 let attrs = fn_effect_attrs(m, mut memo, f, abi, own, policy, StepCount.Off, IrLinkage.Hidden)
-                let expect_attrs: str = if free { trap_free_attrs.clone() } else { "" }
-                assert attrs == expect_attrs
+                assert if free { attrs == trap_free_attrs } else { attrs == "" }
                 let u = ir_probe_unit(w, [])?
                 u.simd_isa = SimdIsa.X86Avx2
                 let ir = emit_fn_unit(u)?
                 let def_line = simd_define_line_for(ir, sym)
                 assert def_line.len > 0
-                if expect_attrs.len > 0 {
-                    assert def_line.contains(expect_attrs)
+                if attrs.len > 0 {
+                    assert def_line.contains(attrs)
                 } else {
                     assert !def_line.contains("memory(") && !def_line.contains("willreturn")
                 }
