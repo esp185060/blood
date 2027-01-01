@@ -15,6 +15,7 @@ priv const USAGE: str = "bfd ${VERSION_TRIPLE} — a file finder in Blood\n\nusa
 priv enum Fault {
     Usage,
     Help,
+    Completion { script: str },
     Version,
     /// A leaf-only pattern holds `/`, so it can never match; `fd` refuses it too.
     NeedsFullPath,
@@ -425,7 +426,7 @@ priv fn parse_flags(move spec: cli.Spec, words: Vec<str>, move pat: SearchPat) -
         cli.Usage { kind, message, .. } => fail match kind {
             .Version => Fault.Version,
             .Help => Fault.Help,
-            .Completion => Fault.Help,
+            .Completion => Fault.Completion { script: message },
             .Error => Fault.Message { text: message },
         },
     }
@@ -435,7 +436,7 @@ priv fn parse_flags(move spec: cli.Spec, words: Vec<str>, move pat: SearchPat) -
         cli.Usage { kind, message, .. } => fail match kind {
             .Version => Fault.Version,
             .Help => Fault.Help,
-            .Completion => Fault.Help,
+            .Completion => Fault.Completion { script: message },
             .Error => Fault.Message { text: message },
         },
     }
@@ -1365,6 +1366,7 @@ priv fn exec_raw_words(raw_words: Vec<std.bytes.Bytes>) -> u8 needs { std.sys.Fs
         run_raw_words(raw_words)?
     } catch {
         Fault.Help => write_info(USAGE),
+        Fault.Completion { script } => write_info(script),
         Fault.Version => write_info("$VERSION\n"),
         Fault.Message { text } => { std.sys.Stdio.eprintln("bfd: $text"); 2 },
         Fault.Usage => { std.sys.Stdio.eprintln("bfd: bad command line; try `bfd -h`"); 2 },

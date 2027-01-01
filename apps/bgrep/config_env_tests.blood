@@ -94,3 +94,11 @@ test "invalid UTF-8 flag alongside --help does not short-circuit config expansio
         assert out.len() == 2
     }
 }
+
+test "bgrep recognizes a completion request in effective arguments" {
+    let raw = roots_from_text(["--completions=bash"])
+    let script = completion_for_help(raw.view_of()) ?? ""
+    assert script.contains("complete ") && script.contains("bgrep")
+    assert completion_for_help(roots_from_text(["--help"]).view_of()) is .None
+    assert completion_for_help(roots_from_text(["--", "--completions=bash"]).view_of()) is .None
+}
