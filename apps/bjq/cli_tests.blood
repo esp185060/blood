@@ -924,3 +924,14 @@ test "w33zone: host_zone_name follows symlinked TZif zoneinfo files" {
         }
     }
 }
+
+test "bjq executable reports help write errors and embedded help remains best-effort" {
+    let args = raw_words(["--help"])
+    provide { std.sys.SystemFs, std.sys.Stdio.Full, TestHost } {
+        assert exec_with_help(args.view_of(), 0u64, .Checked) == 2u8
+        assert exec_raw_words(args.view_of(), 0u64) == 0u8
+    }
+    provide { std.sys.SystemFs, std.sys.Stdio.BrokenPipe, TestHost } {
+        assert exec_with_help(args.view_of(), 0u64, .Checked) == 2u8
+    }
+}

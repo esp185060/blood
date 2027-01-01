@@ -429,12 +429,21 @@ priv fn run_source(
     }
 }
 
-priv fn run_cfg(move cfg: Cli, stack_bytes: u64) -> u8 needs { std.sys.Fs, std.sys.Stdio, QueryHost } fails { Fault } {
+priv enum HelpWrite {
+    BestEffort,
+    Checked,
+}
+
+priv fn run_cfg(move cfg: Cli, stack_bytes: u64, help_write: HelpWrite) -> u8 needs { std.sys.Fs, std.sys.Stdio, QueryHost } fails { Fault } {
     let depth_cap = MAX_DOCUMENT_DEPTH
     if cfg.show is Show.Help {
-        // Help is printed best-effort: jq still exits 0 when the help write itself is refused
-        // (`jq -h >/dev/full`), while `--version` and every value take the write error seriously.
-        let _written: bool = try { write_stdout(HELP)?; true } catch { Fault { .. } => false }
+        // Embedded jq-compatible callers retain best-effort help. The executable must
+        // report a failed stdout write, just as it does for version and query output.
+        if help_write is .Checked {
+            write_stdout(HELP)?
+        } else {
+            let _written: bool = try { write_stdout(HELP)?; true } catch { Fault { .. } => false }
+        }
         return 0u8
     }
     if cfg.show is Show.Version {
@@ -571,9 +580,13 @@ pub fn exec_words_sandboxed(args: [str], stack_bytes: u64) -> u8 needs { std.sys
 }
 
 priv fn exec_raw_words(raw: [std.bytes.Bytes], stack_bytes: u64) -> u8 needs { std.sys.Fs, std.sys.Stdio, QueryHost } {
+    exec_with_help(raw, stack_bytes, .BestEffort)
+}
+
+priv fn exec_with_help(raw: [std.bytes.Bytes], stack_bytes: u64, help_write: HelpWrite) -> u8 needs { std.sys.Fs, std.sys.Stdio, QueryHost } {
     try {
         let cfg = parse_raw_args_from_depth(raw, MAX_DOCUMENT_DEPTH)?
-        run_cfg(move cfg, stack_bytes)?
+        run_cfg(move cfg, stack_bytes, help_write)?
     } catch {
         f => report(f),
     }
@@ -588,6 +601,6 @@ pub fn main() -> u8 {
         // got: with `ulimit -Hs 8192` the kernel refuses the deep limit and the cap must follow.
         let stack_bytes: u64 = ensure_stack()
         let argv = std.os.args_bytes()
-        provide { CommandHost } { exec_raw_words(argv.view_of(), stack_bytes) }
+        provide { CommandHost } { exec_with_help(argv.view_of(), stack_bytes, .Checked) }
     }
 }

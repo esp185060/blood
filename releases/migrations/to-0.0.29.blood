@@ -21,6 +21,8 @@
 //   only public declarations (including builtin types and `pub` structs with
 //   `priv` fields). Omit `priv` to write a bare `impl`, or wrap the target in a
 //   `priv` newtype.
+// - bjq: the executable exits 2 on failure to write --help or -h. Embedded
+//   callers retain best-effort help output.
 // - CLI: `blood map --smells`, the `smells` field on `blood map --json`
 //   (`MapReport`), and the now always-empty `modules` field on each `hotspots`
 //   ranking entry (`MapRanking`) are removed with no compatibility alias
