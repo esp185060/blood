@@ -1201,7 +1201,7 @@ test "b1006: new_validate_pkg_name accepts dotted identifiers and rejects malfor
         ""
     } catch {
         NewError.BadPackageName { why, .. } => why
-        _ => ""
+        other => fail other
     }
     assert bad_char_why == "must contain only ASCII letters, digits, '_', and '.'"
 }
@@ -2043,7 +2043,7 @@ priv layer NewHideTrackFs(move state: std.sync.Shared<std.sync.Mutex<NewHideProb
         let leaf: str = try {
             std.path.file_name_in(std.path.host_flavor(), path)?
         } catch {
-            NotFound {} => ""
+            NotFound {} => return std.sys.Fs.exists(path)?
         }
         let hidden: bool = std.sync.Shared.with_mutex<NewHideProbeState, bool>(state, |mut st: NewHideProbeState| -> bool {
             if st.hide_leaf == leaf {

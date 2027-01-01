@@ -3672,10 +3672,10 @@ test "dev_delta_fits, dev_bind_symbols, and dev_sym_hash_insert preserve semanti
     assert u_empty.bodies.len() == 0u64 && u_empty.provider == di_hash(12u64)
     let bad_rows_u: Vec<(blood.Hash, DevBody)> = [(h_hex_second, b_second.clone()), (h_hex_first, b_first.clone())]
     let bad_unsorted = blood.codec.pack((bad_rows_u, glue_a.clone(), di_hash(99u64)))
-    assert (try { let _ = blood.codec.unpack_bytes<DevDirectory>(bad_unsorted.view_of())?; true } catch { _ => false }) == false
+    assert (try { let _ = blood.codec.unpack_bytes<DevDirectory>(bad_unsorted.view_of())?; true } catch { std.Malformed { .. } => false }) == false
     let bad_rows_d: Vec<(blood.Hash, DevBody)> = [(h_hex_first, b_first.clone()), (h_hex_first, b_first)]
     let bad_dup = blood.codec.pack((bad_rows_d, glue_a, di_hash(99u64)))
-    assert (try { let _ = blood.codec.unpack_bytes<DevDirectory>(bad_dup.view_of())?; true } catch { _ => false }) == false
+    assert (try { let _ = blood.codec.unpack_bytes<DevDirectory>(bad_dup.view_of())?; true } catch { std.Malformed { .. } => false }) == false
 
     // `dev_sym_hash_insert`: fresh, zero-alloc idempotent repeat, conflict -> `.None`, zero-alloc repeat on `.None`.
     let long_sym = "__blood_fn_workspace_sample_symbol_identifier_${n}"

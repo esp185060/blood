@@ -113,8 +113,8 @@ test "Oid parsing, formatting, prefix matching, and SHA-1/SHA-256 hash_object pa
     assert Oid.parse(empty_sha256.to_hex())? == empty_sha256
 
     // Invalid hex rejected
-    let bad_len: bool = try { let _ = Oid.parse("abcd")?; false } catch { Error.InvalidOid => true, _ => false }
-    let bad_ch: bool = try { let _ = Oid.parse("zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz")?; false } catch { Error.InvalidOid => true, _ => false }
+    let bad_len: bool = try { let _ = Oid.parse("abcd")?; false } catch { Error.InvalidOid => true, other => fail other }
+    let bad_ch: bool = try { let _ = Oid.parse("zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz")?; false } catch { Error.InvalidOid => true, other => fail other }
     assert bad_len && bad_ch
 }
 
@@ -125,7 +125,7 @@ test "Oid parsing, formatting, prefix matching, and SHA-1/SHA-256 hash_object pa
 test "packed OFS_DELTA and REF_DELTA chains match git cat-file byte for byte" {
     provide { std.sys.SystemEnv, std.sys.SystemFs, std.sys.SystemProcess, std.sys.SystemStdio } {
         let tmp: std.r#test.TempDir = std.r#test.TempDir.with_prefix("blood-git-pack")?
-        defer try { std.r#test.TempDir.close(move tmp)? } catch { std.sys.IoError { .. } => () }
+        defer try { std.r#test.TempDir.close(move tmp)? } catch { std.sys.IoError { .. } => { assert false } }
         let repo_dir: str = std.path.join(tmp.path(), "repo")
         std.sys.Fs.make_dir_all(repo_dir)?
         let _ = git_ok(repo_dir, ["init", "-q", "-b", "main"])?
@@ -191,7 +191,7 @@ test "packed OFS_DELTA and REF_DELTA chains match git cat-file byte for byte" {
 test "refs, packed-refs, annotated tags, linked worktrees, and bare repo match git CLI" {
     provide { std.sys.SystemEnv, std.sys.SystemFs, std.sys.SystemProcess, std.sys.SystemStdio } {
         let tmp: std.r#test.TempDir = std.r#test.TempDir.with_prefix("blood-git-refs")?
-        defer try { std.r#test.TempDir.close(move tmp)? } catch { std.sys.IoError { .. } => () }
+        defer try { std.r#test.TempDir.close(move tmp)? } catch { std.sys.IoError { .. } => { assert false } }
         let repo_dir: str = std.path.join(tmp.path(), "main")
         std.sys.Fs.make_dir_all(repo_dir)?
         let _ = git_ok(repo_dir, ["init", "-q", "-b", "main"])?
@@ -343,7 +343,7 @@ test "list_refs isolates per-worktree refs in linked worktrees" {
 test "rev_parse, RevWalk ordering/ranges, and merge_base match git rev-parse / rev-list / merge-base" {
     provide { std.sys.SystemEnv, std.sys.SystemFs, std.sys.SystemProcess, std.sys.SystemStdio } {
         let tmp: std.r#test.TempDir = std.r#test.TempDir.with_prefix("blood-git-rev")?
-        defer try { std.r#test.TempDir.close(move tmp)? } catch { std.sys.IoError { .. } => () }
+        defer try { std.r#test.TempDir.close(move tmp)? } catch { std.sys.IoError { .. } => { assert false } }
         let dir: str = std.path.join(tmp.path(), "dag")
         std.sys.Fs.make_dir_all(dir)?
         let _ = git_ok(dir, ["init", "-q", "-b", "main"])?
@@ -460,7 +460,7 @@ test "rev_parse, RevWalk ordering/ranges, and merge_base match git rev-parse / r
 test "diff_trees, diff_blobs, and format_file_patch match git diff-tree" {
     provide { std.sys.SystemEnv, std.sys.SystemFs, std.sys.SystemProcess, std.sys.SystemStdio } {
         let tmp: std.r#test.TempDir = std.r#test.TempDir.with_prefix("blood-git-diff")?
-        defer try { std.r#test.TempDir.close(move tmp)? } catch { std.sys.IoError { .. } => () }
+        defer try { std.r#test.TempDir.close(move tmp)? } catch { std.sys.IoError { .. } => { assert false } }
         let dir: str = std.path.join(tmp.path(), "repo")
         std.sys.Fs.make_dir_all(dir)?
         let _ = git_ok(dir, ["init", "-q", "-b", "main"])?
@@ -532,7 +532,7 @@ test "diff_trees, diff_blobs, and format_file_patch match git diff-tree" {
 test "git.status matches git status --porcelain=v1 for staged, unstaged, untracked, ignored and conflicts" {
     provide { std.sys.SystemEnv, std.sys.SystemFs, std.sys.SystemProcess, std.sys.SystemStdio } {
         let tmp: std.r#test.TempDir = std.r#test.TempDir.with_prefix("blood-git-status")?
-        defer try { std.r#test.TempDir.close(move tmp)? } catch { std.sys.IoError { .. } => () }
+        defer try { std.r#test.TempDir.close(move tmp)? } catch { std.sys.IoError { .. } => { assert false } }
         let dir: str = std.path.join(tmp.path(), "repo")
         std.sys.Fs.make_dir_all(dir)?
         let _ = git_ok(dir, ["init", "-q", "-b", "main"])?
@@ -635,7 +635,7 @@ test "git.status matches git status --porcelain=v1 for staged, unstaged, untrack
 test "SHA-256 repository works end-to-end across objects, packs, refs, rev, diff, and status" {
     provide { std.sys.SystemEnv, std.sys.SystemFs, std.sys.SystemProcess, std.sys.SystemStdio } {
         let tmp: std.r#test.TempDir = std.r#test.TempDir.with_prefix("blood-git-sha256")?
-        defer try { std.r#test.TempDir.close(move tmp)? } catch { std.sys.IoError { .. } => () }
+        defer try { std.r#test.TempDir.close(move tmp)? } catch { std.sys.IoError { .. } => { assert false } }
         let dir: str = std.path.join(tmp.path(), "s256")
         std.sys.Fs.make_dir_all(dir)?
         let _ = git_ok(dir, ["init", "-q", "--object-format=sha256", "-b", "main"])?
@@ -705,16 +705,16 @@ test "malformed and bounded inputs fail closed across pack, delta, object, and r
         let base: [u8; 4] = ['a', 'b', 'c', 'd']
         // Wrong src_len (claims 5, base is 4)
         let d_src: [u8; 2] = [5u8, 4u8]
-        assert (try { let _ = git.pack.apply_delta(base, d_src, 1024u64)?; false } catch { Error.BadDelta { .. } => true, _ => false })
+        assert (try { let _ = git.pack.apply_delta(base, d_src, 1024u64)?; false } catch { Error.BadDelta { .. } => true, other => fail other })
         // Exceeds max_out (claims 500, max_out is 64)
         let d_big: [u8; 3] = [4u8, 0xF4u8, 0x03u8]
-        assert (try { let _ = git.pack.apply_delta(base, d_big, 64u64)?; false } catch { Error.ObjectTooLarge { .. } => true, _ => false })
+        assert (try { let _ = git.pack.apply_delta(base, d_big, 64u64)?; false } catch { Error.ObjectTooLarge { .. } => true, other => fail other })
         // Reserved 0x00 opcode
         let d_zero: [u8; 3] = [4u8, 4u8, 0u8]
-        assert (try { let _ = git.pack.apply_delta(base, d_zero, 1024u64)?; false } catch { Error.BadDelta { .. } => true, _ => false })
+        assert (try { let _ = git.pack.apply_delta(base, d_zero, 1024u64)?; false } catch { Error.BadDelta { .. } => true, other => fail other })
         // Copy past base end (cmd 0x91 = off0 + size0, off=2, size=10)
         let d_oob: [u8; 5] = [4u8, 10u8, 0x91u8, 2u8, 10u8]
-        assert (try { let _ = git.pack.apply_delta(base, d_oob, 1024u64)?; false } catch { Error.BadDelta { .. } => true, _ => false })
+        assert (try { let _ = git.pack.apply_delta(base, d_oob, 1024u64)?; false } catch { Error.BadDelta { .. } => true, other => fail other })
         // Valid delta: copy 2 bytes at 0 ("ab"), insert 2 bytes ("XY") -> "abXY"
         let d_ok: [u8; 8] = [4u8, 4u8, 0x90u8, 2u8, 2u8, 'X', 'Y', 0u8]
         let d_ok_exact: [u8] = d_ok[0u64..7u64]
@@ -723,18 +723,18 @@ test "malformed and bounded inputs fail closed across pack, delta, object, and r
     
         // 3. Loose object & tree parser refusals
         let corrupt_z: [u8; 6] = [0x78u8, 0x9Cu8, 0xFFu8, 0xFFu8, 0x00u8, 0x00u8]
-        assert (try { let _ = git.object.parse_loose(corrupt_z, 1024u64)?; false } catch { Error.DecompressFailed => true, _ => false })
+        assert (try { let _ = git.object.parse_loose(corrupt_z, 1024u64)?; false } catch { Error.DecompressFailed => true, other => fail other })
         // Tree entry naming `.git` or `..` must fail BadObject
         let evil_tree: Vec<u8> = []
         evil_tree.push_bytes(b"100644 ..")
         evil_tree.push(0u8)
         for _ in 0u64..20u64 { evil_tree.push(1u8) }
-        assert (try { let _ = git.object.parse_tree(ObjectFormat.Sha1, evil_tree.view_of())?; false } catch { Error.BadObject { .. } => true, _ => false })
+        assert (try { let _ = git.object.parse_tree(ObjectFormat.Sha1, evil_tree.view_of())?; false } catch { Error.BadObject { .. } => true, other => fail other })
         let evil_dotgit: Vec<u8> = []
         evil_dotgit.push_bytes(b"100644 .git")
         evil_dotgit.push(0u8)
         for _ in 0u64..20u64 { evil_dotgit.push(1u8) }
-        assert (try { let _ = git.object.parse_tree(ObjectFormat.Sha1, evil_dotgit.view_of())?; false } catch { Error.BadObject { .. } => true, _ => false })
+        assert (try { let _ = git.object.parse_tree(ObjectFormat.Sha1, evil_dotgit.view_of())?; false } catch { Error.BadObject { .. } => true, other => fail other })
     
         // 4. Ref safety & cycle detection
         assert !git.refs.is_safe_ref_name("../HEAD")
@@ -743,18 +743,18 @@ test "malformed and bounded inputs fail closed across pack, delta, object, and r
         assert !git.refs.is_safe_ref_name("refs/heads/a\\b")
         assert git.refs.is_safe_ref_name("refs/heads/feat/lib-git")
         // Malformed packed-refs: leading peel line without parent ref
-        assert (try { let _ = git.refs.parse_packed_refs(ObjectFormat.Sha1, b"^e69de29bb2d1d6434b8b29ae775ad8c2e48c5391\n")?; false } catch { Error.BadRef => true, _ => false })
+        assert (try { let _ = git.refs.parse_packed_refs(ObjectFormat.Sha1, b"^e69de29bb2d1d6434b8b29ae775ad8c2e48c5391\n")?; false } catch { Error.BadRef => true, other => fail other })
     
         // Symbolic ref loop detection on disk
         let tmp: std.r#test.TempDir = std.r#test.TempDir.with_prefix("blood-git-loop")?
-        defer try { std.r#test.TempDir.close(move tmp)? } catch { std.sys.IoError { .. } => () }
+        defer try { std.r#test.TempDir.close(move tmp)? } catch { std.sys.IoError { .. } => { assert false } }
         let dir: str = std.path.join(tmp.path(), "loop")
         std.sys.Fs.make_dir_all(dir)?
         let _ = git_ok(dir, ["init", "-q", "-b", "main"])?
         write_rel(dir, ".git/refs/heads/a", "ref: refs/heads/b\n")?
         write_rel(dir, ".git/refs/heads/b", "ref: refs/heads/a\n")?
         let loop_repo: Repo = open(dir)?
-        assert (try { let _ = git.refs.resolve_ref(loop_repo, "refs/heads/a")?; false } catch { Error.RefLoop => true, _ => false })
+        assert (try { let _ = git.refs.resolve_ref(loop_repo, "refs/heads/a")?; false } catch { Error.RefLoop => true, other => fail other })
     }
 }
 priv fn push_be32_t(mut out: Vec<u8>, v: u32) {
@@ -807,7 +807,7 @@ test "in-memory pack detects REF_DELTA cycle, OFS_DELTA depth limit, and oversiz
         let ps: git.pack.Set = git.pack.Set.empty(ObjectFormat.Sha1)
         ps.add_memory(idx_cyc.view_of(), pack_cyc.view_of())?
         assert try { let _ = ps.read(oid_a)?; false }
-            catch { Error.DeltaCycle => true, _ => false }
+            catch { Error.DeltaCycle => true, other => fail other }
 
         // 2. OFS_DELTA chain depth limit (depth 2 with max_delta_depth = 1 -> DeltaDepthExceeded)
         let oid_base: Oid = Oid.from_sha1([2u8; 20])
@@ -848,14 +848,14 @@ test "in-memory pack detects REF_DELTA cycle, OFS_DELTA depth limit, and oversiz
         ps3.max_delta_depth = 1u64
         ps3.add_memory(idx_d.view_of(), pack_d.view_of())?
         assert try { let _ = ps3.read(oid_d2)?; false }
-            catch { Error.DeltaDepthExceeded => true, _ => false }
+            catch { Error.DeltaDepthExceeded => true, other => fail other }
 
         // With max_object_bytes = 1 on fresh Set, oid_base (size 2) fails ObjectTooLarge
         let ps4: git.pack.Set = git.pack.Set.empty(ObjectFormat.Sha1)
         ps4.max_object_bytes = 1u64
         ps4.add_memory(idx_d.view_of(), pack_d.view_of())?
         assert try { let _ = ps4.read(oid_base)?; false }
-            catch { Error.ObjectTooLarge => true, _ => false }
+            catch { Error.ObjectTooLarge => true, other => fail other }
     }
 }
 
@@ -1597,7 +1597,7 @@ test "apply_delta and pack inflate bound eager pre-allocations and resolve delta
 test "unborn HEAD status, symlinks, and index/worktree diffs match git CLI" {
     provide { std.sys.SystemEnv, std.sys.SystemFs, std.sys.SystemProcess, std.sys.SystemStdio } {
         let tmp: std.r#test.TempDir = std.r#test.TempDir.with_prefix("blood-git-unborn")?
-        defer try { std.r#test.TempDir.close(move tmp)? } catch { std.sys.IoError { .. } => () }
+        defer try { std.r#test.TempDir.close(move tmp)? } catch { std.sys.IoError { .. } => { assert false } }
         let dir: str = std.path.join(tmp.path(), "unborn")
         std.sys.Fs.make_dir_all(dir)?
         let _ = git_ok(dir, ["init", "-q", "-b", "main"])?
@@ -1701,7 +1701,7 @@ test "status does not apply a symlinked worktree gitignore from outside the repo
 test "shallow clone revwalk stops cleanly at .git/shallow boundary" {
     provide { std.sys.SystemEnv, std.sys.SystemFs, std.sys.SystemProcess, std.sys.SystemStdio } {
         let tmp: std.r#test.TempDir = std.r#test.TempDir.with_prefix("blood-git-shallow")?
-        defer try { std.r#test.TempDir.close(move tmp)? } catch { std.sys.IoError { .. } => () }
+        defer try { std.r#test.TempDir.close(move tmp)? } catch { std.sys.IoError { .. } => { assert false } }
         let src: str = std.path.join(tmp.path(), "src")
         let dst: str = std.path.join(tmp.path(), "dst")
         std.sys.Fs.make_dir_all(src)?
@@ -1746,7 +1746,7 @@ priv fn assert_status_parity(dir: str, opts: git.status.Options, git_args: Vec<s
 test "differential status: intent-to-add, file-dir replacements, ignored dir with tracked file, typechanges, racy touch, and soft reset" {
     provide { std.sys.SystemEnv, std.sys.SystemFs, std.sys.SystemProcess, std.sys.SystemStdio } {
         let tmp: std.r#test.TempDir = std.r#test.TempDir.with_prefix("blood-git-diffstat")?
-        defer try { std.r#test.TempDir.close(move tmp)? } catch { std.sys.IoError { .. } => () }
+        defer try { std.r#test.TempDir.close(move tmp)? } catch { std.sys.IoError { .. } => { assert false } }
 
         // 1. Intent-to-add (git add -N): alive (" A") and deleted (" D")
         let d_ita: str = std.path.join(tmp.path(), "ita")
@@ -1858,7 +1858,7 @@ test "differential status: pure-ignored nested directory recurses when include_i
 test "differential status: linked worktree with racy edit, staged, nested .gitignore, common info/exclude, and conflicts" {
     provide { std.sys.SystemEnv, std.sys.SystemFs, std.sys.SystemProcess, std.sys.SystemStdio } {
         let tmp: std.r#test.TempDir = std.r#test.TempDir.with_prefix("blood-git-wtstat")?
-        defer try { std.r#test.TempDir.close(move tmp)? } catch { std.sys.IoError { .. } => () }
+        defer try { std.r#test.TempDir.close(move tmp)? } catch { std.sys.IoError { .. } => { assert false } }
         let main_dir: str = std.path.join(tmp.path(), "main")
         let wt_dir: str = std.path.join(tmp.path(), "wt")
         std.sys.Fs.make_dir_all(main_dir)?
@@ -2134,7 +2134,7 @@ priv fn diff_test_tree_index(mut store: git.object.Store, tree_oid: Oid, ix_byte
 test "diff_tree_to_index compares raw tree bytes and tolerates unsorted trees" {
     provide { std.sys.SystemEnv, std.sys.SystemFs } {
         let tmp: std.r#test.TempDir = std.r#test.TempDir.with_prefix("blood-git-raw-diff")?
-        defer try { std.r#test.TempDir.close(move tmp)? } catch { std.sys.IoError { .. } => () }
+        defer try { std.r#test.TempDir.close(move tmp)? } catch { std.sys.IoError { .. } => { assert false } }
         let objects: str = std.path.join(tmp.path(), "objects")
         std.sys.Fs.make_dir_all(objects)?
         let blob_a: Oid = write_test_loose_object(objects, ObjectKind.Blob, b"a\n")?
@@ -2218,7 +2218,7 @@ test "diff_tree_to_index compares raw tree bytes and tolerates unsorted trees" {
         let tree6: Oid = write_test_loose_object(objects, ObjectKind.Tree, t6.view_of())?
         let ix6: Vec<u8> = build_test_index_v2([p_atxt.clone()], [file_mode], [blob_a])
         assert try { let _ = diff_test_tree_index(mut store, tree6, ix6.view_of())?; false }
-            catch { Error.BadObject => true, _ => false }
+            catch { Error.BadObject => true, other => fail other }
 
         // Non-adjacent duplicate in an unsorted tree also fails with BadObject.
         let t6b: Vec<u8> = []
@@ -2227,7 +2227,7 @@ test "diff_tree_to_index compares raw tree bytes and tolerates unsorted trees" {
         push_test_tree_entry(mut t6b, "100644", p_atxt.view_of(), blob_a)
         let tree6b: Oid = write_test_loose_object(objects, ObjectKind.Tree, t6b.view_of())?
         assert try { let _ = diff_test_tree_index(mut store, tree6b, ix6.view_of())?; false }
-            catch { Error.BadObject => true, _ => false }
+            catch { Error.BadObject => true, other => fail other }
 
         // 7. TREE cache-tree entries with invalid UTF-8 are dropped, so diff falls back to a full compare.
         let p_dbad: Vec<u8> = test_raw_bytes([0x80u8])

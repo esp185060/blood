@@ -25,7 +25,7 @@ priv fn strip_ansi(s: str) -> str {
             i += 1u64
         }
     }
-    try { out.to_str()? } catch { std.Malformed { .. } => "" }
+    try { out.to_str()? } catch { std.Malformed { .. } => { assert false; return "" } }
 }
 
 priv fn max_plain_line_cells(rendered: str) -> u64 {

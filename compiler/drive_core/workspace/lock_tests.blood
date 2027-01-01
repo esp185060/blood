@@ -1252,7 +1252,7 @@ test "validate_locked_deps requires canonical official URL for DepSource.Blood" 
     let bad_dep = LockedDep { url: "https://example.invalid/blood.git", ..ok_dep }
     let refused = try { validate_locked_deps(pkg, PackageLock { deps: [bad_dep] })?; false } catch {
         ManifestError.LockRefused { dep, what } => dep == "regex" && what.contains(blood.drive.PKG_OFFICIAL_REPO_URL)
-        _ => false
+        other => fail other
     }
     assert refused
 }

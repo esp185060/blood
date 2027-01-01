@@ -1190,9 +1190,9 @@ test "b75: -H/-P, -S, --inodes, and --time match GNU du semantics" {
         // Trailing slash on a file (or symlink to file) under `-H` / `-L` preserves ENOTDIR.
         let trail_file: str = "$fc/"
         let trail_link: str = "$file_link/"
-        assert (try { run_words(["-Hs", trail_file.clone()])? } catch { std.sys.IoError { .. } => 1u8, _ => 2u8 }) == 1u8
-        assert (try { run_words(["-Hs", trail_link.clone()])? } catch { std.sys.IoError { .. } => 1u8, _ => 2u8 }) == 1u8
-        assert (try { run_words(["-Ls", trail_link.clone()])? } catch { std.sys.IoError { .. } => 1u8, _ => 2u8 }) == 1u8
+        assert (try { run_words(["-Hs", trail_file.clone()])? } catch { std.sys.IoError { .. } => 1u8, other => fail other }) == 1u8
+        assert (try { run_words(["-Hs", trail_link.clone()])? } catch { std.sys.IoError { .. } => 1u8, other => fail other }) == 1u8
+        assert (try { run_words(["-Ls", trail_link.clone()])? } catch { std.sys.IoError { .. } => 1u8, other => fail other }) == 1u8
     }
 }
 
