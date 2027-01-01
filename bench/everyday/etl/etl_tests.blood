@@ -160,14 +160,14 @@ test "streams CSV across tiny chunks including unterminated final row and report
     assert rows[1].email == "bob@example.com"
 
     let bad: str = "email,spend_cents,last_seen,segment\nalice@example.com,100,2026-05-01T00:00:00Z,pro\nnot-an-email,50,2026-05-01T00:00:00Z,smb\n"
-    let err: Option<EtlError> = try {
+    let err: Option<Error> = try {
         let _ = parse_accounts_csv_bytes(bad, 11)?
         .None
     } catch { e => .Some(e) }
     assert err is .Some(.CsvRow { row: 3, line: 3, .. })
 
     let bad_ts: str = "email,spend_cents,last_seen,segment\nalice@example.com,100,nope,pro\n"
-    let err_ts: Option<EtlError> = try {
+    let err_ts: Option<Error> = try {
         let _ = parse_accounts_csv_bytes(bad_ts, 64)?
         .None
     } catch { e => .Some(e) }
@@ -178,7 +178,7 @@ test "streams CSV across tiny chunks including unterminated final row and report
     assert max_rows.len() == 1 && max_rows[0].spend_cents == 9_223_372_036_854_775_807
 
     let over_max: str = "email,spend_cents,last_seen,segment\na@example.com,9223372036854775808,2026-05-01T00:00:00Z,pro\n"
-    let err_over: Option<EtlError> = try {
+    let err_over: Option<Error> = try {
         let _ = parse_accounts_csv_bytes(over_max, 64)?
         .None
     } catch { e => .Some(e) }
@@ -215,7 +215,7 @@ test "persists rows in one transaction and rolls back on duplicate primary key" 
             JoinedRow { email: "a@example.com", plan: "pro", spend_cents: 10, last_seen: "2026-01-01T00:00:00Z", segment: "s" },
             JoinedRow { email: "a@example.com", plan: "dup", spend_cents: 20, last_seen: "2026-01-01T00:00:00Z", segment: "s" },
         ]
-        let err: Option<EtlError> = try {
+        let err: Option<Error> = try {
             let _ = persist_rows(mut db, bad_batch)?
             .None
         } catch { e => .Some(e) }

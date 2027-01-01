@@ -81,7 +81,7 @@ pub struct EtlReport {
 }
 
 @derive(Eq, Show)
-pub enum EtlError {
+pub enum Error {
     BadHeader { detail: str },
     Http { page: u64, detail: str },
     HttpStatus { page: u64, status: u16 },
@@ -93,7 +93,7 @@ pub enum EtlError {
     Store { detail: str },
 }
 
-pub fn format_error(err: EtlError) -> str {
+pub fn format_error(err: Error) -> str {
     match err {
         .BadHeader { detail } => "bad header: $detail",
         .Http { page, detail } => "http error on page $page: $detail",
@@ -127,7 +127,7 @@ priv fn trim_trailing_slashes(s: str) -> str {
 
 pub fn fetch_paginated(base_url: str, token: str, max_retries: u64) -> (Vec<ApiUser>, u64)
     needs { http.Client, std.sys.Clock }
-    fails { EtlError }
+    fails { Error }
 {
     let clean_base: str = trim_trailing_slashes(base_url)
     let users: Vec<ApiUser> = []
@@ -187,13 +187,13 @@ pub fn fetch_paginated(base_url: str, token: str, max_retries: u64) -> (Vec<ApiU
     }
 }
 
-priv fn field_text(rec: csv.OwnedRecord, index: u64, row: u64, line: u64, name: str) -> str fails { EtlError } {
+priv fn field_text(rec: csv.OwnedRecord, index: u64, row: u64, line: u64, name: str) -> str fails { Error } {
     std.bytes.to_str(rec.field(index)) catch {
         std.Malformed { .. } => fail .CsvRow { row, line, field: name.clone(), detail: "not valid UTF-8" },
     }
 }
 
-priv fn validate_header(rec: csv.OwnedRecord, row: u64, line: u64) fails { EtlError } {
+priv fn validate_header(rec: csv.OwnedRecord, row: u64, line: u64) fails { Error } {
     if rec.len() != 4 {
         fail .CsvRow { row, line, field: "header", detail: "expected 4 columns" }
     }
@@ -206,7 +206,7 @@ priv fn validate_header(rec: csv.OwnedRecord, row: u64, line: u64) fails { EtlEr
     }
 }
 
-priv fn parse_account_row(rec: csv.OwnedRecord, row: u64, line: u64) -> CsvAccount fails { EtlError } {
+priv fn parse_account_row(rec: csv.OwnedRecord, row: u64, line: u64) -> CsvAccount fails { Error } {
     if rec.len() != 4 {
         fail .CsvRow { row, line, field: "*", detail: "expected 4 columns" }
     }
@@ -235,7 +235,7 @@ priv fn parse_account_row(rec: csv.OwnedRecord, row: u64, line: u64) -> CsvAccou
     }
 }
 
-priv fn drain_csv(mut reader: csv.StreamReader, mut rec: csv.OwnedRecord, mut row_no: u64, mut rows: Vec<CsvAccount>) fails { EtlError } {
+priv fn drain_csv(mut reader: csv.StreamReader, mut rec: csv.OwnedRecord, mut row_no: u64, mut rows: Vec<CsvAccount>) fails { Error } {
     loop {
         // `csv.Row.line` is the 1-based line of the *next* record; capture before stepping.
         let start_line: u64 = reader.line()
@@ -257,7 +257,7 @@ priv fn drain_csv(mut reader: csv.StreamReader, mut rec: csv.OwnedRecord, mut ro
 }
 
 /// Parses RFC 4180 CSV bytes in `chunk_bytes` slices (min 1) so tests can stress split boundaries.
-pub fn parse_accounts_csv_bytes(data: [u8], chunk_bytes: u64) -> Vec<CsvAccount> fails { EtlError } {
+pub fn parse_accounts_csv_bytes(data: [u8], chunk_bytes: u64) -> Vec<CsvAccount> fails { Error } {
     let step_size: u64 = if chunk_bytes == 0 { DEFAULT_CHUNK_BYTES } else { chunk_bytes }
     let reader: csv.StreamReader = csv.StreamReader.new(csv.Options.rfc4180())
     let rec: csv.OwnedRecord = csv.OwnedRecord.new()
@@ -311,7 +311,7 @@ pub fn join_and_dedupe(api: Vec<ApiUser>, accounts: Vec<CsvAccount>) -> (Vec<Joi
 
 pub fn persist_rows(mut db: bsqlite.Database, rows: Vec<JoinedRow>) -> u64
     needs { std.sys.Fs }
-    fails { EtlError }
+    fails { Error }
 {
     let _ = db.exec(SCHEMA_SQL) catch {
         err => fail .Store { detail: bsqlite.error_text(err) },
@@ -378,7 +378,7 @@ pub fn format_csv(rows: Vec<JoinedRow>) -> std.bytes.Bytes {
 
 pub fn run_etl_with_db(cfg: EtlConfig, mut db: bsqlite.Database) -> EtlReport
     needs { http.Client, std.sys.Fs, std.sys.Clock }
-    fails { EtlError }
+    fails { Error }
 {
     let timer: std.time.Timer = std.time.Timer.start()
     let (api_users, pages) = fetch_paginated(cfg.base_url, cfg.token, cfg.max_retries)?
@@ -410,7 +410,7 @@ pub fn run_etl_with_db(cfg: EtlConfig, mut db: bsqlite.Database) -> EtlReport
 
 pub fn run_etl(cfg: EtlConfig) -> EtlReport
     needs { http.Client, std.sys.Fs, std.sys.Clock }
-    fails { EtlError }
+    fails { Error }
 {
     let db: bsqlite.Database = bsqlite.Database.open_writer(cfg.db_path, "${cfg.db_path}.work") catch {
         err => fail .Store { detail: bsqlite.error_text(err) },
