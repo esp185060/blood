@@ -69,10 +69,10 @@ fn tt_channel(port: u16) -> Channel
 
 fn tt_serve_one(listener: std.os.Fd, cfg: http.H2Config, timeout_ns: u64) -> bool
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } {
-    let accepted: Option<std.os.Fd> = try { .Some(std.sys.Net.accept(listener)?) } catch { _ => .None }
+    let accepted: Option<std.os.Fd> = try { .Some(std.sys.Net.accept(listener)?) } catch { std.sys.IoError { .. } => .None }
     match accepted {
         .Some { value: peer } => {
-            let socket: http.H2Socket = try { http.H2Socket.accept(move peer, cfg)? } catch { _ => return false }
+            let .Ok(socket) = try http.H2Socket.accept(move peer, cfg) else { return false }
             let conn = ServerConnection.new(move socket, TtService {})
             let started: u64 = std.sys.Clock.now()
             while !conn.is_closed() && std.sys.Clock.now() - started < timeout_ns {
@@ -89,7 +89,7 @@ fn tt_serve_one(listener: std.os.Fd, cfg: http.H2Config, timeout_ns: u64) -> boo
 
 fn tt_large_client(port: u16) -> bool
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, http.HostLookup, tls.Tls } {
-    let ch: Channel = try { tt_channel(port)? } catch { _ => return false }
+    let ch: Channel = try { tt_channel(port)? } catch { Status { .. } => return false }
     let ok: bool = try {
         let medium: str = std.text.repeat("m", 2_500_000)
         let mreply = Channel.unary(mut ch, "/test/echo", medium, CallOptions.default())?
@@ -115,7 +115,7 @@ fn tt_large_client(port: u16) -> bool
         let follow = Channel.unary(mut ch, "/test/echo", b"after-large", CallOptions.default())?
         tt_check(std.bytes.eq(follow.payload.view_of(), b"after-large"))?
         true
-    } catch { _ => false }
+    } catch { Status { .. } => false }
     Channel.close(move ch)
     ok
 }
@@ -222,11 +222,11 @@ fn tt_roundtrip(mut sock: http.H2Socket, port: u16, accept: Option<str>, path: s
 
 fn tt_mixed_client(port: u16) -> bool
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, http.HostLookup, tls.Tls } {
-    let url: http.Url = try { http.parse_url("http://127.0.0.1:${port}/")? } catch { _ => return false }
+    let url: http.Url = try { http.parse_url("http://127.0.0.1:${port}/")? } catch { http.BadUrl { .. } => return false }
     let roots: tls.TrustStore = tls.TrustStore.new()
     let policy = http.H2Policy { allow_http: true, allow_private_ips: true }
     let deadline = http.read_deadline(std.sys.Clock.now(), 15_000)
-    let sock: http.H2Socket = try { http.H2Socket.connect(url, policy, roots, http.H2Config.streaming(), deadline)? } catch { _ => return false }
+    let .Ok(sock) = try http.H2Socket.connect(url, policy, roots, http.H2Config.streaming(), deadline) else { return false }
     let ok: bool = try {
         let plain = "plain response body"
         let a = tt_roundtrip(mut sock, port, .None, "/test/echo", plain, .Identity, deadline)?
@@ -278,7 +278,14 @@ fn tt_mixed_client(port: u16) -> bool
         tt_check(std.bytes.eq(e_payload.view_of(), tiny))?
         tt_check((tt_header_value(e.trailers, "grpc-status") ?? "") == "0")?
         true
-    } catch { _ => false }
+    } catch {
+        http.H2Error { .. } | Status { .. }
+        | http.FetchError.BadUrl { .. } | http.FetchError.Insecure { .. } | http.FetchError.BadRedirect { .. }
+        | http.FetchError.NoAddress { .. } | http.FetchError.BadAddress { .. } | http.FetchError.PrivateAddress { .. }
+        | http.FetchError.Timeout { .. } | http.FetchError.Cancelled { .. } | http.FetchError.Network { .. }
+        | http.FetchError.Tls { .. } | http.FetchError.Reply { .. } | http.FetchError.TooLarge { .. }
+        | http.FetchError.Short { .. } => false,
+    }
     http.H2Socket.close(move sock)
     ok
 }
@@ -305,13 +312,13 @@ test "transport server negotiates compressed responses only when allowed, preser
 
 fn tt_big4_client(port: u16) -> bool
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, http.HostLookup, tls.Tls } {
-    let url: http.Url = try { http.parse_url("http://127.0.0.1:${port}/test/big4")? } catch { _ => return false }
+    let url: http.Url = try { http.parse_url("http://127.0.0.1:${port}/test/big4")? } catch { http.BadUrl { .. } => return false }
     let roots: tls.TrustStore = tls.TrustStore.new()
     let policy = http.H2Policy { allow_http: true, allow_private_ips: true }
     let deadline = http.read_deadline(std.sys.Clock.now(), 30_000)
     let cfg = http.H2Config.streaming()
     cfg.initial_stream_window = 16_384
-    let sock: http.H2Socket = try { http.H2Socket.connect(url, policy, roots, cfg, deadline)? } catch { _ => return false }
+    let .Ok(sock) = try http.H2Socket.connect(url, policy, roots, cfg, deadline) else { return false }
     let ok: bool = try {
         let headers = tt_request_headers(port, "/test/big4", .None)
         let id = sock.open_stream(move headers, false)?
@@ -368,7 +375,14 @@ fn tt_big4_client(port: u16) -> bool
         tt_check(header.len() == 5 && header.byte(0) == 0u8 && header.byte(1) == 0u8 && header.byte(2) == 64u8 && header.byte(3) == 0u8 && header.byte(4) == 0u8)?
         tt_check(first_set && sample_first == 'B' && sample_last == 'B')?
         true
-    } catch { _ => false }
+    } catch {
+        http.H2Error { .. } | Status { .. }
+        | http.FetchError.BadUrl { .. } | http.FetchError.Insecure { .. } | http.FetchError.BadRedirect { .. }
+        | http.FetchError.NoAddress { .. } | http.FetchError.BadAddress { .. } | http.FetchError.PrivateAddress { .. }
+        | http.FetchError.Timeout { .. } | http.FetchError.Cancelled { .. } | http.FetchError.Network { .. }
+        | http.FetchError.Tls { .. } | http.FetchError.Reply { .. } | http.FetchError.TooLarge { .. }
+        | http.FetchError.Short { .. } => false,
+    }
     http.H2Socket.close(move sock)
     ok
 }
@@ -395,7 +409,7 @@ test "transport server sends 4 MiB identity response envelope under small client
 
 fn tt_server_stream_error_client(port: u16) -> bool
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, http.HostLookup } {
-    let fd: std.os.Fd = try { std.sys.Net.connect(std.sys.SocketAddr.localhost(port), Option.None)? } catch { _ => return false }
+    let fd: std.os.Fd = try { std.sys.Net.connect(std.sys.SocketAddr.localhost(port), Option.None)? } catch { std.sys.IoError { .. } => return false }
     let ok: bool = try {
         let out = std.bytes.Bytes.new()
         let peer = http.H2Conn.open(.Client, http.H2Config.streaming(), mut out)
@@ -478,7 +492,9 @@ fn tt_server_stream_error_client(port: u16) -> bool
         d.finish()?
         tt_check(msgs.len() == 1 && std.bytes.eq(msgs[0].view_of(), b"survive"))?
         true
-    } catch { _ => false }
+    } catch {
+        http.H2Error { .. } | Status { .. } | std.sys.IoError { .. } => false,
+    }
     std.sys.Net.close(move fd) ?? ()
     ok
 }
@@ -557,18 +573,20 @@ fn tt_client_stream_error_server(move fd: std.os.Fd) -> bool
                 }
             }
             if at == input.len() { input.clear(); at = 0 }
-            let n: u64 = try { std.sys.Net.recv_upto(fd, mut input, 65536)? } catch { _ => 0u64 }
+            let n: u64 = try { std.sys.Net.recv_upto(fd, mut input, 65536)? } catch { std.sys.IoError { .. } => 0u64 }
             if n == 0 { done = true }
         }
         sent_bad && sent_good
-    } catch { _ => false }
+    } catch {
+        http.H2Error { .. } | Status { .. } | std.sys.IoError { .. } => false,
+    }
     std.sys.Net.close(move fd) ?? ()
     ok
 }
 
 fn tt_client_stream_error_client(port: u16) -> bool
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, http.HostLookup, tls.Tls } {
-    let ch: Channel = try { tt_channel(port)? } catch { _ => return false }
+    let ch: Channel = try { tt_channel(port)? } catch { Status { .. } => return false }
     let ok: bool = try {
         let (a_tx, a_rx) = Channel.open_call(mut ch, "/test/bad", CallOptions.default().with_timeout_ms(5_000), .Open)?
         let (b_tx, b_rx) = Channel.open_call(mut ch, "/test/ok", CallOptions.default().with_timeout_ms(5_000), .Open)?
@@ -588,7 +606,7 @@ fn tt_client_stream_error_client(port: u16) -> bool
         Channel.release(mut ch, a_rx)
         Channel.release(mut ch, b_rx)
         true
-    } catch { _ => false }
+    } catch { Status { .. } => false }
     Channel.close(move ch)
     ok
 }
@@ -603,7 +621,7 @@ test "transport client channel stream protocol error fails only its call and kee
             let task: std.tasks.Task<bool, std.tasks.NoError> = fork {
                 tt_client_stream_error_client(port)
             }
-            let accepted: Option<std.os.Fd> = try { .Some(std.sys.Net.accept(listener)?) } catch { _ => .None }
+            let accepted: Option<std.os.Fd> = try { .Some(std.sys.Net.accept(listener)?) } catch { std.sys.IoError { .. } => .None }
             let server_ok: bool = match accepted {
                 .Some { value: peer } => tt_client_stream_error_server(move peer),
                 .None => false,

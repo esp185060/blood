@@ -185,7 +185,6 @@ test "gzip receive size is exact at the boundary and rejects one byte more" {
     assert std.bytes.eq(out[0].view_of(), payload.view_of())
     let tight = EnvelopeLimits { max_recv_message_bytes: 31, max_send_message_bytes: 32 }
     let d2 = Deframer.new(.Gzip, tight)
-    let out2: Vec<Vec<u8>> = []
     assert env_feed_code(mut d2, f.view_of()) is .ResourceExhausted
     // Send limit applies to the uncompressed payload before compression.
     let send_tight = EnvelopeLimits { max_recv_message_bytes: 32, max_send_message_bytes: 31 }

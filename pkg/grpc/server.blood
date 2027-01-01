@@ -1403,7 +1403,11 @@ pub fn ServerConnection.poll<H: ServerHandler>(
             }
             Option.None
         },
-        _ => Option.None,
+        http.FetchError.BadUrl { .. } | http.FetchError.Insecure { .. } | http.FetchError.BadRedirect { .. }
+        | http.FetchError.NoAddress { .. } | http.FetchError.BadAddress { .. } | http.FetchError.PrivateAddress { .. }
+        | http.FetchError.Timeout { .. } | http.FetchError.Cancelled { .. } | http.FetchError.Network { .. }
+        | http.FetchError.Tls { .. } | http.FetchError.Reply { .. } | http.FetchError.TooLarge { .. }
+        | http.FetchError.Short { .. } => Option.None,
     }
     let polled = match move outcome {
         .None => {

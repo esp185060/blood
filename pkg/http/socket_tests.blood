@@ -993,7 +993,7 @@ priv fn sock_test_accept_before(listener: std.os.Fd, dl: u64) -> std.os.Fd
 priv fn sock_test_serve_one(listener: std.os.Fd, srv: tls.Server, seed_tag: u8, gate: std.sync.Channel<u64>, with_gate: bool, dl: u64) -> str
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } {
     let fd = try { sock_test_accept_before(listener, dl)? } catch { err => return std.text.show(err) }
-    let hs = try { tls.io.Handshake.server_manual(srv, move fd, sock_test_key(seed_tag))? } catch { _ => return "tls error" }
+    let hs = try { tls.io.Handshake.server_manual(srv, move fd, sock_test_key(seed_tag))? } catch { err => return "tls error: ${std.text.show(err)}" }
     let sock_res: Result<http.Socket, str> = try {
         .Ok(http.Socket.handshake(move hs, dl)?)
     } catch {

@@ -425,12 +425,10 @@ fn loopback_server_run(move socket: http.H2Socket) -> ()
 
 fn loopback_serve(listener: std.os.Fd) -> bool
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } {
-    let accepted: Option<std.os.Fd> = try { .Some(std.sys.Net.accept(listener)?) } catch { _ => .None }
+    let accepted: Option<std.os.Fd> = try { .Some(std.sys.Net.accept(listener)?) } catch { std.sys.IoError { .. } => .None }
     match accepted {
         .Some { value: peer } => {
-            let socket: http.H2Socket = try {
-                http.H2Socket.accept(move peer, http.H2Config.streaming())?
-            } catch { _ => return false }
+            let .Ok(socket) = try http.H2Socket.accept(move peer, http.H2Config.streaming()) else { return false }
             loopback_server_run(move socket)
             true
         },
@@ -459,7 +457,7 @@ fn loopback_unary_echo(mut ch: Channel, payload: [u8]) -> ()
 
 fn loopback_client_unary_bounds(port: u16) -> bool
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, http.HostLookup, tls.Tls } {
-    let ch: Channel = try { loopback_channel(port)? } catch { _ => return false }
+    let ch: Channel = try { loopback_channel(port)? } catch { Status { .. } => return false }
     let ok: bool = try {
         loopback_unary_echo(mut ch, b"echo")?
         let started: u64 = std.sys.Clock.now()
@@ -480,7 +478,7 @@ fn loopback_client_unary_bounds(port: u16) -> bool
         loopback_check(empty_status.code is .Internal)?
         loopback_unary_echo(mut ch, b"after-empty")?
         true
-    } catch { _ => false }
+    } catch { Status { .. } => false }
     Channel.close(move ch)
     ok
 }
@@ -507,7 +505,7 @@ test "client unary bounds response cardinality, rejects empty, and reuses channe
 
 fn loopback_client_deadlines(port: u16) -> bool
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, http.HostLookup, tls.Tls } {
-    let ch: Channel = try { loopback_channel(port)? } catch { _ => return false }
+    let ch: Channel = try { loopback_channel(port)? } catch { Status { .. } => return false }
     let ok: bool = try {
         let stall = Channel.bidi_stream(mut ch, "/test/stall", CallOptions.default().with_timeout_ms(80))?
         let tx_a: CallSender = stall.0
@@ -561,7 +559,7 @@ fn loopback_client_deadlines(port: u16) -> bool
         Channel.release(mut ch, rx_c)
         loopback_unary_echo(mut ch, b"after-cancel")?
         true
-    } catch { _ => false }
+    } catch { Status { .. } => false }
     Channel.close(move ch)
     ok
 }
@@ -588,7 +586,7 @@ test "client deadlines are independent, reset only their call, and keep siblings
 
 fn loopback_client_early_release(port: u16) -> bool
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, http.HostLookup, tls.Tls } {
-    let ch: Channel = try { loopback_channel(port)? } catch { _ => return false }
+    let ch: Channel = try { loopback_channel(port)? } catch { Status { .. } => return false }
     let ok: bool = try {
         for _i: u64 in 0..105 {
             let pair = Channel.bidi_stream(mut ch, "/test/early", CallOptions.default().with_timeout_ms(1_500))?
@@ -604,7 +602,7 @@ fn loopback_client_early_release(port: u16) -> bool
         }
         loopback_unary_echo(mut ch, b"after-early")?
         true
-    } catch { _ => false }
+    } catch { Status { .. } => false }
     Channel.close(move ch)
     ok
 }
@@ -631,7 +629,7 @@ test "client early bidi responses release half-open streams and keep connection 
 
 fn loopback_client_features(port: u16) -> bool
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, http.HostLookup, tls.Tls } {
-    let ch: Channel = try { loopback_channel(port)? } catch { _ => return false }
+    let ch: Channel = try { loopback_channel(port)? } catch { Status { .. } => return false }
     let ok: bool = try {
         let short = Channel.unary(mut ch, "/test/echo", b"", CallOptions.default())?
         loopback_check(short.payload.len() == 0)?
@@ -691,7 +689,7 @@ fn loopback_client_features(port: u16) -> bool
         Channel.release(mut ch, rx_reject)
         loopback_unary_echo(mut ch, b"after-reject")?
         true
-    } catch { _ => false }
+    } catch { Status { .. } => false }
     Channel.close(move ch)
     ok
 }

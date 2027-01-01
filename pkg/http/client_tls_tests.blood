@@ -548,7 +548,7 @@ priv fn ct_serve_https_once(
     let fd = try { sock_test_accept_before(listener, dl)? } catch {
         std.sys.IoError { .. } => return "accept error",
     }
-    let hs = try { tls.io.Handshake.server_manual(srv, move fd, sock_test_key(77))? } catch { _ => return "handshake tls error" }
+    let hs = try { tls.io.Handshake.server_manual(srv, move fd, sock_test_key(77))? } catch { err => return "handshake tls error: ${std.text.show(err)}" }
     let sock_res: Result<http.Socket, str> = try {
         .Ok(http.Socket.handshake(move hs, dl)?)
     } catch {
