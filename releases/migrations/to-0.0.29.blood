@@ -45,6 +45,8 @@
 //   target type, or generic bounds reference a private (`priv`) declaration
 //   are now hidden across packages (even if a `pub` signature previously
 //   returned that type).
+// - bproto: -- terminates option parsing. Pass leading-dash input paths after
+//   the separator following the command and its options.
 // - Bare `@sealed` is now a reserved built-in attribute on `trait`, ordinary
 //   `service`, and `struct` (rejected on `extern service`, `enum`, and other
 //   targets, and with parentheses or duplicates). Qualify any custom attribute

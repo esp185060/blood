@@ -176,14 +176,15 @@ priv fn next_path_arg(args: Vec<str>, mut i: u64, flag: str, what: str, empty_ms
 }
 
 priv fn parse_args(args: Vec<str>) -> Config fails { OpError } {
-    if args.len() == 0 {
+    let start: u64 = if args.len() > 0 && args[0] == "--" { 1 } else { 0 }
+    if args.len() == start {
         fail usage("bproto: missing command\n${USAGE}")
     }
-    let command: Command = if args[0] == "generate" { .Generate }
-    else if args[0] == "check" { .Check }
-    else if args[0] == "lock" { .Lock }
-    else if args[0] == "export" { .Export }
-    else { fail usage("bproto: unknown command '${args[0]}'\n${USAGE}") }
+    let command: Command = if args[start] == "generate" { .Generate }
+    else if args[start] == "check" { .Check }
+    else if args[start] == "lock" { .Lock }
+    else if args[start] == "export" { .Export }
+    else { fail usage("bproto: unknown command '${args[start]}'\n${USAGE}") }
     let proto_path: str = "."
     let out_dir: str = ""
     let lock_file: str = proto.gen.LOCK_FILE
@@ -201,10 +202,20 @@ priv fn parse_args(args: Vec<str>) -> Config fails { OpError } {
     let export_check: bool = false
     let prune: bool = false
     let inputs: Vec<str> = []
-    let i: u64 = 1
+    let inputs_only: bool = false
+    let i: u64 = start + 1
     while i < args.len() {
         let a: str = args[i].clone()
-        if a == "--proto-path" {
+        if !inputs_only && a == "--" {
+            inputs_only = true
+            i += 1u64
+        } else if inputs_only || !a.starts_with("--") {
+            if path_has_control_byte(a) {
+                fail usage("bproto: input path contains a NUL or control byte")
+            }
+            inputs.push(a)
+            i += 1u64
+        } else if a == "--proto-path" {
             proto_path = normalize_proto_path(next_path_arg(args, mut i, "--proto-path", "directory", "")?)
         } else if a == "--out" {
             out_dir = next_path_arg(args, mut i, "--out", "directory", "bproto: --out DIR is required")?
@@ -240,14 +251,8 @@ priv fn parse_args(args: Vec<str>) -> Config fails { OpError } {
         } else if a == "--grpc" {
             grpc = true
             i += 1u64
-        } else if a.starts_with("--") {
-            fail usage("bproto: unknown option '${a}'")
         } else {
-            if path_has_control_byte(a) {
-                fail usage("bproto: input path contains a NUL or control byte")
-            }
-            inputs.push(a)
-            i += 1u64
+            fail usage("bproto: unknown option '${a}'")
         }
     }
     match command {

@@ -807,3 +807,16 @@ test "version flags print bproto VERSION_TRIPLE" {
         }
     }
 }
+
+test "bproto accepts option terminators before the command and input paths" {
+    let c = parse_args(["--", "generate", "--out", "build", "--", "--example.proto"])?
+    assert c.inputs.len() == 1 && c.inputs[0] == "--example.proto"
+    let refused = try {
+        let _ = parse_args(["generate", "--out", "build", "--", "--bad\n.proto"])?
+        false
+    } catch {
+        OpError.Usage { message } => message.contains("control byte"),
+        other => fail other,
+    }
+    assert refused
+}
