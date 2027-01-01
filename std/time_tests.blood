@@ -82,21 +82,25 @@ test "local applies Zone offset and propagates IoError; sleep handles negative, 
     }
 }
 
+/// Exercise identical boundary inputs on both clock providers. The call itself is under test.
+priv fn nonpositive_sleep_elapsed() -> u64 needs { std.sys.Clock } {
+    let start = std.sys.Clock.now()
+    for ns in [0i64, -1i64, std.i64.MIN] {
+        std.sys.Clock.sleep(std.time.Duration { ns })
+    }
+    std.sys.Clock.now() - start
+}
+
 test "Clock.sleep returns at once for zero and negative durations and nanos saturates" {
     provide { std.sys.Clock.Test } {
-        std.sys.Clock.sleep(std.time.Duration { ns: 0 })
-        std.sys.Clock.sleep(std.time.Duration { ns: -1 })
-        std.sys.Clock.sleep(std.time.Duration { ns: std.i64.MIN })
+        assert nonpositive_sleep_elapsed() == 0
         assert std.sys.Clock.now() == 0
         std.sys.Clock.sleep(std.time.nanos(7))
         assert std.sys.Clock.now() == 7
     }
     // A sign slip here (i64.MIN as u64) would block for centuries; the bound only catches that.
     provide { std.sys.Clock.Live } {
-        let start: u64 = std.sys.Clock.now()
-        std.sys.Clock.sleep(std.time.Duration { ns: 0 })
-        std.sys.Clock.sleep(std.time.Duration { ns: std.i64.MIN })
-        assert std.sys.Clock.now() - start < 60_000_000_000
+        assert nonpositive_sleep_elapsed() < 60_000_000_000
     }
     assert std.time.nanos(0).ns == 0
     assert std.time.nanos(std.i64.MAX.to_u64()).ns == std.i64.MAX
