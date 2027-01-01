@@ -264,7 +264,17 @@ priv fn pt_child_survives_sigint(root: str) -> i32
         std.sys.IoError { .. } => false,
     }
     let waited: bool = signaled && pt_wait_file(go, 5000u64)
+    // The parent writes go only after kill returns. Linux holds SIGINT pending
+    // until close, while the Darwin watcher temporarily installs SIG_IGN.
+    let guarded = if std.os.linux() {
+        let pending = std.sys.SigSet { words: [0u64; 16] }
+        std.sys.ProcSys.sigpending(mut pending) == 0i32
+            && (pending.words[0] & (1u64 << (std.os.SIGINT - 1i32).to_u64())) != 0u64
+    } else {
+        pt_sig_handler(std.os.SIGINT) == std.os.SIG_IGN
+    }
     let ok: bool = sink_close(move sink)
+    if !guarded { return 12i32 }
     if !got_child_int { return 8i32 }
     if !waited { return 4i32 }
     if !ok { return 5i32 }
@@ -300,7 +310,6 @@ test "sink_open_pager guards SIGINT while pager runs and closes cleanly" {
         }
         let got_ready: bool = pt_wait_file("$root/ready", 5000u64)
         let killed_ok: bool = got_ready && std.sys.ProcSys.kill(pid, std.os.SIGINT) == 0i32
-        std.sys.Clock.sleep(std.time.millis(50))
         let _ = std.sys.write_text("$root/go", "1") ?? ()
         if !got_ready && !((try std.sys.peek_child_exit(pid)) is .Ok(.Some(_))) {
             let _ = std.sys.ProcSys.kill(pid, std.sys.SIGKILL)

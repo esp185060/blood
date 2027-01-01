@@ -2649,15 +2649,22 @@ test "r22 ctrl-c key/us_key, commit preserves dirty, and live loop retries unset
                 let wfd: i32 = inp.write
                 let rc: i32 = 1i32
                 let settled_before_q: bool = false
+                let focused = std.sync.WaitFlag.new()
+                defer focused.close()
                 scope {
-                    let stopper = fork {
-                        std.sys.Clock.sleep(std.time.millis(250i64))
-                        let _ = try { std.os.Libc.write(wfd, b"q")?; 0i64 } catch { std.os.Errno { .. } => 0i64 }
-                        0u8
+                    let stopper: std.tasks.Task<bool, std.tasks.NoError> = fork {
+                        // Send q even on timeout so a broken draw loop cannot hang this test.
+                        let ready = focused.wait_timeout(250_000_000u64)
+                        let wrote = try { std.os.Libc.write(wfd, b"q")? } catch { std.os.Errno { .. } => 0i64 }
+                        ready && wrote == 1i64
                     }
-                    rc = run_with_host(mut rth, mut fapp, move h, RunConfig { probes: false, tick_ms: 0u64 }, wch, rx_ch, five_pass_draw, |mut _s, move _msg| Action.None, five_pass_on_event)
-                    settled_before_q = fapp.settled_before_q
-                    let _ = std.tasks.Task.join(move stopper)
+                    rc = run_with_host(mut rth, mut fapp, move h, RunConfig { probes: false, tick_ms: 0u64 }, wch, rx_ch,
+                        |mut s, mut v| {
+                            five_pass_draw(mut s, mut v)
+                            if s.saw_d_focused { focused.notify_all() }
+                        }, |mut _s, move _msg| Action.None, five_pass_on_event)
+                    let sent_after_focus = std.tasks.Task.join(move stopper).ok() ?? false
+                    settled_before_q = sent_after_focus && fapp.settled_before_q
                 }
                 let _ = std.sync.Channel.into_vec(move rx_ch)
                 terminal.WakeChannel.close(move wch)

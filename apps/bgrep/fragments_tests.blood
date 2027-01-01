@@ -177,10 +177,13 @@ test "an opted-in walk saves mapped file and directory hits and rejects stale on
         let opts = t_opts(["--cache", "--no-ignore", "foo", root.clone()])?
         let engine = Engine.new(opts)?
 
-        // Cross only the fixture's current second, plus one coarse filesystem clock tick.
-        // Both the file and its directory must predate the real generation cutoff.
-        let now = std.time.wall_ns().to_u64()
-        std.sys.Clock.sleep(std.time.nanos(1_000_000_000 - now % 1_000_000_000 + 10_000_000))
+        // Both real filesystem timestamps must predate the whole-second generation
+        // cutoff. Observe the boundary even when wall time slews during the wait.
+        let next_second = std.time.wall_ns() / 1_000_000_000 + 1
+        let crossed = std.r#test.wait_until(std.time.millis(1100), std.time.millis(10)) {
+            std.time.wall_ns() >= next_second * 1_000_000_000 + 10_000_000
+        }
+        assert crossed
         let (cold, empty) = open_fragments(opts, engine)
         defer { let _ = try std.ReadMap.close(move empty); () }
         assert cold is .Some
