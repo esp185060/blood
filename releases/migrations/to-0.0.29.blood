@@ -443,6 +443,7 @@ Migration {
         .Rename { from: "audio.LadderFilter.set_params_smooth_at_sr", to: "audio.LadderFilter.set_params_smooth", origin: .Blood }
         .Rename { from: "audio.MidSideLowCut.new_at_sr", to: "audio.MidSideLowCut.new", origin: .Blood }
         .Rename { from: "audio.MidSideLowCut.set_cutoffs_at_sr", to: "audio.MidSideLowCut.set_cutoffs", origin: .Blood }
+        .Rename { from: "bench.everyday.etl.EtlError", to: "bench.everyday.etl.Error", origin: .Blood }
         .Rename { from: "decimal.Decimal.add_with", to: "decimal.Decimal.checked_add", origin: .Blood }
         .Rename { from: "decimal.Decimal.div_with", to: "decimal.Decimal.checked_div", origin: .Blood }
         .Rename { from: "decimal.Decimal.encode_json_number", to: "decimal.Decimal.to_str", origin: .Blood }
@@ -453,6 +454,7 @@ Migration {
         .Rename { from: "decimal.Decimal.parse_with", to: "decimal.Decimal.parse", origin: .Blood }
         .Rename { from: "decimal.Decimal.round_dp_with", to: "decimal.Decimal.round_dp", origin: .Blood }
         .Rename { from: "decimal.Decimal.sub_with", to: "decimal.Decimal.checked_sub", origin: .Blood }
+        .Rename { from: "jni.JniError", to: "jni.Error", origin: .Blood }
         .Rename { from: "log.OwnedField", to: "std.log.OwnedField", origin: .Blood }
         .Rename { from: "log.OwnedField.bool", to: "std.log.OwnedField.bool", origin: .Blood }
         .Rename { from: "log.OwnedField.float", to: "std.log.OwnedField.float", origin: .Blood }

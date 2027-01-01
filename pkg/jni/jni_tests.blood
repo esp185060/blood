@@ -325,8 +325,8 @@ test "byte array region rejects start + len overflow before vtable read" {
             let arr = jni.JByteArray.from_raw(1u64)
             let one: [u8; 1] = [7u8]
             let mut_out: [u8; 1] = [0u8]
-            assert (try jni.get_byte_array_region(env, arr, std.i32.MAX, mut mut_out)) is Result.Err(jni.JniError.Failed { code: jni.JNI_EINVAL })
-            assert (try jni.set_byte_array_region(env, arr, std.i32.MAX, one)) is Result.Err(jni.JniError.Failed { code: jni.JNI_EINVAL })
+            assert (try jni.get_byte_array_region(env, arr, std.i32.MAX, mut mut_out)) is Result.Err(jni.Error.Failed { code: jni.JNI_EINVAL })
+            assert (try jni.set_byte_array_region(env, arr, std.i32.MAX, one)) is Result.Err(jni.Error.Failed { code: jni.JNI_EINVAL })
             let empty: [u8; 0] = []
             let empty_mut: [u8; 0] = []
             jni.get_byte_array_region(env, arr, std.i32.MAX, mut empty_mut)?
