@@ -120,26 +120,10 @@ pub fn link_is_apple(target: Target) -> bool {
     target.is_apple()
 }
 
-/// Whether `target` is a Linux ELF target (GNU or musl, excluding Android).
-pub fn link_is_linux_elf(target: Target) -> bool {
-    target.is_elf() && target.is_linux()
-}
-
 /// Whether `target` emits WebAssembly (`compiler.ObjFormat.Wasm`), which links through `wasm-ld`
 /// alone: no C driver, no `-Wl,` prefix, no C library, no ELF section rules.
 pub fn link_is_wasm(target: Target) -> bool {
     target.is_wasm()
-}
-
-/// The Apple or Windows `--target=` pin: macOS keeps its 15.0 pin, every Apple app destination
-/// spells its own versioned triple, and Windows COFF passes its canonical triple through. ELF and
-/// WebAssembly get `""` here (see [[link_effective_target_flag]]).
-pub fn link_target_flag(target: Target) -> str {
-    match target.obj_format() {
-        compiler.ObjFormat.MachO => "--target=${compiler.apple_link_triple(target.llvm_target())}"
-        compiler.ObjFormat.Coff => "--target=${target.triple()}"
-        compiler.ObjFormat.Elf | compiler.ObjFormat.Wasm => ""
-    }
 }
 
 /// Effective `--target=...` flag rendered at the compiler/linker process boundary for `target`:

@@ -348,14 +348,6 @@ pub fn bake(mut b: ConstBaker, mut memo: AbiMemo, value: u32, ty: u32, size: u64
     if bake_in_depth(b.module, mut b.globals, mut b.strings, mut memo, mut st, mut blob, 0, value, ty, 0u32) is Option.Some { Option<ConstBlob>.Some(blob) } else { Option<ConstBlob>.None }
 }
 
-/// Lays `value` into `blob` at `at`, the one walk `blood-ir`'s `pack` shares with every backend.
-/// Charges `blob.bytes.len()` against [[BAKE_MAX_BYTES]] alongside newly allocated side globals.
-pub fn bake_in(m: BirModule, mut b: ConstGlobals, mut strings: StaticStrings, mut memo: AbiMemo, mut blob: ConstBlob, at: u64, value: u32, ty: u32) -> bool {
-    let st = bake_state()
-    if !bake_take_bytes(mut st, blob.bytes.len()) { return false }
-    bake_in_depth(m, mut b, mut strings, mut memo, mut st, mut blob, at, value, ty, 0u32) is Option.Some
-}
-
 priv fn bake_in_depth(m: BirModule, mut b: ConstGlobals, mut strings: StaticStrings, mut memo: AbiMemo, mut st: BakeState, mut blob: ConstBlob, at: u64, value: u32, ty: u32, depth: u32) -> Option<u32> {
     if !bake_take_steps(mut st, 1u64) || depth >= BAKE_MAX_DEPTH || value.to_u64() >= m.baked.len() || ty.to_u64() >= m.types.len() { return Option<u32>.None }
     let node: BirConstNode = m.baked[value.to_u64()]
@@ -930,4 +922,3 @@ pub fn const_side_rows(rows: Vec<(str, ConstSide)>) -> Vec<EmitRow> {
     }
     out
 }
-

@@ -446,14 +446,6 @@ priv fn pkg_local_packages(mut disk: Disk, clean: str, shape: PkgShape, manifest
     (move checked.found, move checked.grant)
 }
 
-/// The same local grant as `load`, before `pkg lock` creates or `pkg fetch` reads the lock.
-pub fn pkg_workspace_grant(mut disk: Disk, root: str) -> PackageManifest needs { std.os.Libc } fails { WorkspaceFault } {
-    let clean = pkg_clean(root)
-    let shape = pkg_shape(mut disk, clean)?
-    let (_, grant) = pkg_local_packages(mut disk, clean, shape, [])?
-    grant
-}
-
 /// Which manifest dependency list `pkg_external_dep_owner` scans in a pass.
 @derive(Copy)
 priv enum DepSection {

@@ -215,11 +215,6 @@ pub fn slot_form_encode(sf: SlotForm) -> Vec<u8> {
     out
 }
 
-/// Decode and validate a `Kind.SlotForm` payload produced by `slot_form_encode`.
-/// Contract: fails `Corrupt` if `bytes.len() < 5`, magic/version mismatch, malformed/trailing
-/// pack bytes, or any `u.slot.to_u64() >= sf.slots.len()`.
-pub fn slot_form_decode(bytes: Vec<u8>) -> SlotForm fails { blood.drive_core.Corrupt } { slot_form_decode_view(bytes.view_of())? }
-
 /// `slot_form_decode` over borrowed bytes, so a worker decodes a form straight out of a shared slab.
 pub fn slot_form_decode_view(bytes: [u8]) -> SlotForm fails { blood.drive_core.Corrupt } {
     if bytes.len < 5 { fail blood.drive_core.Corrupt { what: "slot form header", at: 0 } }

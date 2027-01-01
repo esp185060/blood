@@ -215,17 +215,6 @@ priv fn scrub_block_into(mut pages: Forest, fd: std.os.Fd, block: Block, start: 
     }
 }
 
-/// Full audit / projection is deliberately separate from root admission.
-/// Populate a fresh forest strictly from the anchored files and current
-/// `$dir/backing` pin, check every object (including older revisions), and
-/// decode every tree every durable revision names: its image and all six index
-/// trees. Warm resident pages and uncommitted revisions neither satisfy nor
-/// get scrubbed by this check, and staged uncommitted objects are preserved on
-/// success. A page two revisions share is walked once.
-pub fn Session.audit(mut s: Session) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
-    audit_session(mut s, .Unlocked)?
-}
-
 @derive(Copy, Eq)
 priv enum AuditLock {
     Unlocked

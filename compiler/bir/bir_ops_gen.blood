@@ -481,15 +481,6 @@ pub fn rule_code(rule: VerifyRule) -> u8 {
     }
 }
 
-/// `op`'s wire tag: `BirOp`'s declaration index, matching the first varint `bind.Pack` writes.
-/// The order is the BIR wire, so a variant is appended at the end and never moved; a removal
-/// renumbers every later tag and must bump `WIRE_VERSION`. Delegates to the derived `std.EnumTag`,
-/// in declaration order matching `bind.Pack`.
-@inline
-pub fn bir_op_tag(op: BirOp) -> u32 {
-    std.EnumTag.tag(op).to_u32()
-}
-
 @derive(bind.Pack, Copy)
 pub enum BirRegOwn {
     Plain,

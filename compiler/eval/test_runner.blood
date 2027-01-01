@@ -17,8 +17,6 @@ pub enum TestVerdict {
 /// `ByteCode` table, so a helper many tests call is lowered once for the batch.
 pub struct TestIndex { priv callees: Vec<Option<u32>>, priv by_symbol: Map<compiler.SymbolHash, Option<u32>>, priv entry: Option<u32>, priv bc: ByteCode }
 
-pub fn test_index(m: compiler.BirModule) -> TestIndex { test_index_gapped(m, []) }
-
 /// `test_index` whose runs refuse each `(function, why)` of `gaps` (`bc_gapped`).
 pub fn test_index_gapped(m: compiler.BirModule, gaps: Vec<(u32, str)>) -> TestIndex {
     let callees = eval_callees(m)
@@ -163,13 +161,6 @@ priv fn eval_default_case_tape(m: compiler.BirModule, callees: Vec<Option<u32>>,
     } else { .None }
 }
 
-/// Run test case `idx` over `ix`, the index already built for `m`, whose `ByteCode` keeps what this case lowers.
-pub fn eval_test_case_in(m: compiler.BirModule, mut ix: TestIndex, idx: u64, words: Vec<u64>, budget: Budget, target_os: Option<u8>) -> TestVerdict {
-    let entry = ix.entry ?? return .Gap("test module has no dispatch entry")
-    let cap = TraceCapture { tape: eval_default_case_tape(m, ix.callees, entry, idx, words) }
-    eval_test_case_taped(m, mut ix, idx, words, budget, target_os, mut cap)
-}
-
 /// `eval_test_case_in` whose body draws every `std.Tape.pick` from `cap.tape` when it holds a witness.
 priv fn eval_test_case_taped(m: compiler.BirModule, mut ix: TestIndex, idx: u64, words: Vec<u64>, budget: Budget, target_os: Option<u8>, mut cap: TraceCapture) -> TestVerdict {
     let entry = ix.entry ?? return .Gap("test module has no dispatch entry")
@@ -233,13 +224,6 @@ priv fn eval_timed_dispatch(m: compiler.BirModule, mut ix: TestIndex, idx: u64, 
         fiber_seed, .ReportDispatch,
     )
     if deadline.tripped { .Timeout } else { .Finished(verdict) }
-}
-
-/// A fresh deadline per dispatch; zero is unbounded, matching the native test runner.
-pub fn eval_test_case_timed(m: compiler.BirModule, mut ix: TestIndex, idx: u64, words: Vec<u64>, budget: Budget, target_os: Option<u8>, limit_ms: u64) -> TimedTestVerdict {
-    let cap = TraceCapture {}
-    let cov = EdgeCoverage {}
-    eval_timed_dispatch(m, mut ix, idx, words, budget, target_os, mut cap, mut cov, limit_ms, .Standard, "test module has no dispatch entry")
 }
 
 /// Runs a seeded replay under a test's wall-clock deadline: the seeded run `blood sim` replays, with

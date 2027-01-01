@@ -389,11 +389,6 @@ priv fn pkg_resolve_graph(root: blood.drive_core.PackageManifest, cache: str, pr
     PkgResolveOutcome { lock, found: selected_found, deficits }
 }
 
-priv fn pkg_grant(root: str) -> blood.drive_core.PackageManifest needs { std.os.Libc } fails { PkgFault } {
-    let disk = blood.drive_core.system_disk()
-    try { blood.drive_core.pkg_workspace_grant(mut disk, root)? } catch { err => fail pkg_workspace_fault(err) }
-}
-
 priv fn pkg_parse_lock(path: str, text: str) -> blood.drive_core.PackageLock fails { PkgFault } {
     try { blood.drive_core.parse_package_lock(text)? } catch {
         blood.Rejected { diags } => fail PkgFault { why: "$path: ${blood.drive_core.pkg_rejected_at(text, diags, "not a `Lock { .. }` value")}" }

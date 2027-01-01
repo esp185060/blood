@@ -1,0 +1,7 @@
+/// Test helpers for blood.find. Loaded only with the test batch.
+namespace blood.find;
+
+/// Compile one pattern against `scope`'s name table.
+pub fn Scope.parse(scope: Scope, text: str) -> Pattern fails { PatFault } {
+    Pattern.parse_with(text, scope.names)?
+}

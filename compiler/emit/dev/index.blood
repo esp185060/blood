@@ -338,18 +338,6 @@ priv fn dev_receipt(stream: DevStream) -> Option<DevReceipt> needs { std.os.Libc
     .Some(receipt)
 }
 
-/// Caller holds dev_lock from open (or cold build) through commit. Use a
-/// distinct request stamp for each toolchain, target and payload schema.
-pub fn dev_open<T: bind.Pack>(stream: DevStream) -> Option<(DevReceipt, DevIndex<T>)> needs { std.os.Libc } {
-    let receipt = dev_receipt(stream) ?? return .None
-    let data = dev_read("${stream.base}.index") ?? return .None
-    if dev_index_digest(data.view_of()) != receipt.index { return .None }
-    let index = blood.codec.unpack_bytes<DevIndex<T>>(data.view_of()) ?? return .None
-    if index.version != receipt.version || index.image.path != stream.path || index.image.inode != receipt.executable.ino || index.image.mach.size != receipt.executable.len { return .None }
-    if "${index.image.imports.rpath}/${blood.dev_arm64.DEV_DYLIB}" != receipt.provider { return .None }
-    .Some((receipt, index))
-}
-
 /// A patched test cone is keyed from its predecessor; a full close of the
 /// same source head takes its cones directly from the closure. These are two
 /// different reads of the test link, not competing answers to a single read.
@@ -357,41 +345,6 @@ pub fn dev_open<T: bind.Pack>(stream: DevStream) -> Option<(DevReceipt, DevIndex
 /// timings, physical file generations or which worker performed the close.
 priv fn dev_test_key(request: blood.Hash, head: blood.Hash, metadata: blood.Hash, parent: Option<blood.Hash>) -> blood.Hash {
     dev_digest("b2.dev.test-link.v1", (request, head, (metadata, parent)))
-}
-
-/// One atomic commit point, written last. A crash between executable rename
-/// and receipt replacement leaves the old inode or one of the two digests
-/// disagreeing. Readers never join the two generations.
-pub fn dev_commit<T: bind.Pack>(stream: DevStream, index: DevIndex<T>, tool: str, metadata: Option<Vec<u8>>, parent: Option<blood.Hash>) -> Option<blood.Hash> needs { std.os.Libc } {
-    let executable = dev_generation(stream.path) ?? return .None
-    if executable.ino != index.image.inode || executable.len != index.image.mach.size || index.image.path != stream.path { return .None }
-    let provider = "${index.image.imports.rpath}/${blood.dev_arm64.DEV_DYLIB}"
-    let runtime = dev_generation(provider) ?? return .None
-    let generation = dev_generation(tool) ?? return .None
-    let meta_file: Option<ToolGeneration> = .None
-    if index.version.metadata is .Some(meta) {
-        let path = "${stream.base}.meta"
-        if metadata is .Some(raw) {
-            if meta != blood.digest(DEV_STATIC_DOMAIN, raw.view_of()) { return .None }
-            std.os.replace_file(path, raw.view_of(), .RenameOnly) ?? return .None
-        } else {
-            let old = dev_read(path) ?? return .None
-            if meta != blood.digest(DEV_STATIC_DOMAIN, old.view_of()) { return .None }
-        }
-        meta_file = .Some(dev_generation(path) ?? return .None)
-    } else if metadata is .Some { return .None }
-    let data = blood.codec.pack(index)
-    let digest = dev_index_digest(data.view_of())
-    std.os.replace_file("${stream.base}.index", data.view_of(), .RenameOnly) ?? return .None
-    let index_file = dev_generation("${stream.base}.index") ?? return .None
-    let key = if stream.testing { dev_test_key(stream.request, index.version.planner_stamp, index.version.metadata ?? blood.zero_hash(), parent) } else { stream.request }
-    let receipt = DevReceipt { request: stream.request, key, version: index.version, index: digest, index_file, meta_file,
-        functions: index.image.functions.len(), pages: index.image.stats.total_pages,
-        executable, runtime, provider, tool: tool.clone(), generation }
-    let check = dev_digest(DEV_INDEX_SCHEMA, receipt)
-    let bytes = blood.codec.pack((receipt, check))
-    std.os.replace_file("${stream.base}.receipt", bytes.view_of(), .RenameOnly) ?? return .None
-    .Some(key)
 }
 
 /// K2 does not serialize a planner, a frozen emission table, or a second

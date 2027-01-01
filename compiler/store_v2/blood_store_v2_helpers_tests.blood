@@ -1,0 +1,30 @@
+/// Test helpers for blood.store_v2. Loaded only with the test batch.
+namespace blood.store_v2;
+
+/// Full audit / projection is deliberately separate from root admission.
+/// Populate a fresh forest strictly from the anchored files and current
+/// `$dir/backing` pin, check every object (including older revisions), and
+/// decode every tree every durable revision names: its image and all six index
+/// trees. Warm resident pages and uncommitted revisions neither satisfy nor
+/// get scrubbed by this check, and staged uncommitted objects are preserved on
+/// success. A page two revisions share is walked once.
+pub fn Session.audit(mut s: Session) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+    audit_session(mut s, .Unlocked)?
+}
+
+/// Compact the store's durable state into a new checkpoint incarnation without
+/// advancing the logical fence. Succeeds immediately if a concurrent writer
+/// already compacted the exact same `generation >= 1` fence; fails
+/// `DiskFault.Superseded` when superseded at generation 0, if the fence moved,
+/// or if `s` holds uncommitted edits. On a `backing.seal` store, compaction
+/// verifies the sealed pack's header/footer and `genesis.k2` index, skipping
+/// only untouched sealed subtrees and definition blobs matching `genesis.k2`'s
+/// `tree` at the same kind, depth, and route (plus non-local asset blobs in
+/// `StdIndex`). A warm session reuses its cached `std_backing_index` validated
+/// against `backing.pack`'s header/footer/stat (assuming an immutable toolchain
+/// directory, so removing or tampering `genesis.k2` alone is caught on a cold
+/// session or [[Session.audit]]). Call [[Session.audit]] for a full-pack scrub.
+pub fn Session.compact(mut s: Session, mut cuts: Cuts) needs { std.sys.Fs, std.sys.Process } fails { DiskFault, std.sys.IoError } {
+    if s.view().fence() != s.owner() { fail DiskFault.Superseded }
+    retry_on_superseded(mut s, .None, mut cuts, true)?
+}

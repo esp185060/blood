@@ -1,0 +1,9 @@
+/// Test helpers for blood.dev_x64. Loaded only with the test batch.
+namespace blood.dev_x64;
+
+/// Allow `host_exe` to honor `BLOOD_DEV_TEST_HOST` for the rest of this process. Test runners
+/// have no CLI and opt in here; production binaries leave the latch closed (`0`) so an ambient
+/// environment variable can never route a worker or launcher shebang to a different binary.
+pub fn enable_test_host_override() {
+    std.rt.atomic_store_at<u32>(std.rt.root_at(std.rt.ROOT_DEV_X64_TEST_HOST), 1u32, std.sync.Ordering.Release)
+}

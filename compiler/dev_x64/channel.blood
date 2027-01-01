@@ -630,13 +630,6 @@ priv fn sweep_and_evict_in(dir: str, keep_path: str, cap: u64) -> (u64, bool) ne
     }
 }
 
-/// Allow `host_exe` to honor `BLOOD_DEV_TEST_HOST` for the rest of this process. Test runners
-/// have no CLI and opt in here; production binaries leave the latch closed (`0`) so an ambient
-/// environment variable can never route a worker or launcher shebang to a different binary.
-pub fn enable_test_host_override() {
-    std.rt.atomic_store_at<u32>(std.rt.root_at(std.rt.ROOT_DEV_X64_TEST_HOST), 1u32, std.sync.Ordering.Release)
-}
-
 priv fn test_host_override_enabled() -> bool {
     std.rt.atomic_load_at<u32>(std.rt.root_at(std.rt.ROOT_DEV_X64_TEST_HOST), std.sync.Ordering.Acquire) != 0u32
 }

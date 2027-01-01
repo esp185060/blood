@@ -568,11 +568,6 @@ pub fn any_op_bare_slot(op: BirOp, visit: |u32| -> bool) -> bool {
 }
 
 
-/// Rebuild `op` with every register, slot, type, and def ID mapped through `maps`.
-pub fn map_ids(op: BirOp, maps: BirIdMap) -> BirOp {
-    BirIds.map_ids(op, maps)
-}
-
 /// Call arguments determine read vs write from each element's `ParamConvention` (`Inout` and
 /// `Move` write the place root; `Read` reads only).
 impl BirIds for BirCallArg {

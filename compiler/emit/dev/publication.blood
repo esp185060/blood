@@ -32,17 +32,3 @@ pub fn dev_cold(move plan: DevPlan, path: str, move request: DevCold, planner_st
     let image = blood.dev_arm64.publish_objects(units, provider, path)?
     .Some(DevIndex { image, directory, version: DevVersion { planner_stamp }, state: DevEmpty {} })
 }
-
-/// Project only invalidated readers. No mutation of the accepted directory
-/// until the entire change, including relocation and publication, succeeds.
-/// A false answer asks the planner for a cold image; invalid BIR is an error.
-pub fn dev_project_delta(move changed_units: Vec<compiler.UnitInput>, graph: DevGraphStamps, mut dir: DevDirectory, mut image: blood.dev_arm64.Image) -> bool needs { std.os.Libc } fails { EmitFault } {
-    if changed_units.len() == 0 { return graph.changes.len() == 0 && dev_delta_fits(dir, graph) }
-    let (plan, staged) = dev_stage_units(move changed_units, graph, dir, image.functions, false)? ?? return false
-    if !dev_glue_fits(dir, emit_glue_refs(plan.pool.defs.values_view())) { return false }
-    let _ = blood.dev_arm64.patch_objects(mut image, plan.objects) ?? return false
-    for id in staged.keys_view() {
-        if staged.lookup(id) is .Some(body) { dir.bodies.insert(id, body) }
-    }
-    true
-}

@@ -165,21 +165,6 @@ pub struct BinaryIdentity {
     query: blood.Hash
 }
 
-pub fn BinaryIdentity.from_bytes(move bytes: Vec<u8>, tool_flags: str) -> BinaryIdentity fails { EmitFault } {
-    let stable = stabilize_identity_image(move bytes)
-    binary_identity_from_raw(stable.view_of(), tool_flags, Option<StageCodeHashes>.None)?
-}
-
-/// `from_bytes` of the running compiler's own image: its stage ids come from the record it links,
-/// read through `@__b2_stage_ids_ptr()` in O(1); only a binary that links none scans `bytes`.
-pub fn BinaryIdentity.from_self_bytes(move bytes: Vec<u8>, tool_flags: str) -> BinaryIdentity fails { EmitFault } {
-    if embedded_stage_code_hashes() is Option.Some(sc) {
-        let stable = stabilize_identity_image(move bytes)
-        return binary_identity_from_raw(stable.view_of(), tool_flags, Option.Some(sc))?
-    }
-    BinaryIdentity.from_bytes(move bytes, tool_flags)?
-}
-
 /// The running compiler's `BinaryIdentity` read in O(1) from its embedded stage-id record, or
 /// `.None` when the binary links none (a `--dev` build, a test, or a mismatched seed record) or
 /// the record is rejected as invalid (for example, a zero stage hash). Never reads the executable

@@ -1,0 +1,16 @@
+/// Test helpers for blood.drive. Loaded only with the test batch.
+namespace blood.drive;
+
+priv fn pkg_grant(root: str) -> blood.drive_core.PackageManifest needs { std.os.Libc } fails { PkgFault } {
+    let disk = blood.drive_core.system_disk()
+    try { blood.drive_core.pkg_workspace_grant(mut disk, root)? } catch { err => fail pkg_workspace_fault(err) }
+}
+
+priv fn k2_verdicts_fingerprint_native(mut verdicts: K2Verdicts, disk_system: bool, move row: K2NativeRow) -> (Option<blood.Hash>, Option<K2NativeRow>) needs { std.os.Libc, std.sys.Fs } {
+    let (outcome, recorded) = k2_verdicts_fingerprint_native_detail(mut verdicts, disk_system, move row)
+    let print = match move outcome {
+        .Ok { hash } => Option<blood.Hash>.Some(hash),
+        .Skip { .. } => Option<blood.Hash>.None,
+    }
+    (print, move recorded)
+}

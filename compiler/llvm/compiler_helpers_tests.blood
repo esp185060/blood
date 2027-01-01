@@ -1,0 +1,19 @@
+/// Test helpers for compiler. Loaded only with the test batch.
+namespace compiler;
+
+/// Lays `value` into `blob` at `at`, the one walk `blood-ir`'s `pack` shares with every backend.
+/// Charges `blob.bytes.len()` against [[BAKE_MAX_BYTES]] alongside newly allocated side globals.
+pub fn bake_in(m: BirModule, mut b: ConstGlobals, mut strings: StaticStrings, mut memo: AbiMemo, mut blob: ConstBlob, at: u64, value: u32, ty: u32) -> bool {
+    let st = bake_state()
+    if !bake_take_bytes(mut st, blob.bytes.len()) { return false }
+    bake_in_depth(m, mut b, mut strings, mut memo, mut st, mut blob, at, value, ty, 0u32) is Option.Some
+}
+
+/// [[rt_cell_global_for]] at the Linux ELF default for target-unaware callers.
+pub fn rt_cell_global(mode: RtMode, s: RtSingleton) -> str {
+    rt_cell_global_for(mode, LlvmTarget.X86_64Linux, s)
+}
+
+pub fn memo_closure_dispose_symbol(m: BirModule, memo: EmitMemo, def: u32) -> str fails { BodyGap } {
+    require_sym(memo.syms.dispose_syms, def, "closure dispose")?
+}

@@ -2597,10 +2597,6 @@ pub fn interp_guest_ptr_width(triple: str) -> compiler.PtrWidth {
     match compiler.target_from_triple(triple) { Option.Some(value) => compiler.target_ptr_width(value), Option.None => compiler.PtrWidth.B64 }
 }
 
-pub fn eval_run(m: compiler.BirModule, entry: u32, args: Vec<Val>, mut h: Heap, move how: EvalRun) -> EvalAnswer fails { Trap, Gap } {
-    let index = eval_callees(m); eval_run_indexed(m, index, entry, args, mut h, move how)?
-}
-
 priv fn eval_run_indexed(m: compiler.BirModule, index: Vec<Option<u32>>, entry: u32, args: Vec<Val>, mut h: Heap, move how: EvalRun) -> EvalAnswer fails { Trap, Gap } {
     let cap = TraceCapture {}
     eval_run_traced(m, index, entry, args, mut h, move how, mut cap)?

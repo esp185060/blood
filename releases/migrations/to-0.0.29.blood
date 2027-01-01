@@ -41,6 +41,8 @@
 //   `impl<K, V> std.Default for std.BTreeMap<K, V>`,
 //   `impl<K: std.Eq, V: std.Eq> std.Eq for std.BTreeMap<K, V>`, and
 //   `impl<K: std.Show, V: std.Show> std.Show for std.BTreeMap<K, V>`.
+// - The compiler binary now keeps test helpers in the test batch.
+//   Access those helpers from tests. Production entry points are unchanged.
 // - Bare and `@derive` `impl` blocks whose trait, trait type arguments,
 //   target type, or generic bounds reference a private (`priv`) declaration
 //   are now hidden across packages (even if a `pub` signature previously

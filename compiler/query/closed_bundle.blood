@@ -577,11 +577,6 @@ pub fn vm_case_flags(
     VmCaseFlags { uses_fibers: fibers || saw_required, vm_safe: !saw_host }
 }
 
-/// Whether a test root reaches a fiber hook on its non-runtime call graph.
-pub fn fiber_case(root: blood.Hash, nodes: Map<blood.Hash, FiberNode>, runtime: Set<blood.Hash>) -> bool {
-    vm_case_flags(root, nodes, runtime, Set.new<blood.Hash>()).uses_fibers
-}
-
 pub const FN_SHARD_COUNT: u32 = 128u32
 
 pub struct PureSymbolTable { base: Map<blood.Hash, compiler.SymbolName>, counts: Map<blood.Hash, u64>, slot_edges: Map<compiler.SymbolHash, Vec<blood.link.SlotSymEdge>> }
@@ -1180,14 +1175,6 @@ priv fn finish_closed_cases(lineages: Vec<blood.ingest.Lineage>, names: Vec<str>
         cases.push(ClosedTest { lin: lineages[i], name: names[i].clone(), run_id: rid, unit_id })
     }
     cases
-}
-
-/// Pure twin expansion, test dispatch, unit indexing, nominal closure, runtime binding, and entry
-/// finalization: the program half of a `ClosedBundle`, whose graph, cones and tracked definitions
-/// the close fills in from what it walked (`close_finish`).
-pub fn finish_closed_program(target: str, entry_seed: CloseEntrySeed, move units: Vec<blood.link.LinkUnit>, move all: blood.Sigs, syms: PureSymbolTable, consts: Vec<blood.Baked>, rt_seeds: Vec<blood.link.RtBinding>) -> ClosedBundle fails { CloseFinishFault } {
-    let empty: Map<blood.Hash, VerifiedUnitDigest> = Map.new()
-    finish_closed_program_with_digests(target, entry_seed, move units, move all, syms, move consts.clone(), rt_seeds, empty)?
 }
 
 /// `finish_closed_program`, reusing verified `content_digest` values from `known_digests` when no

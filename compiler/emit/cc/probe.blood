@@ -464,11 +464,6 @@ priv fn cc_cpu_override_for(cc_path: str, target: str) -> ResolvedCpu needs { st
     cc_resolve_cpu_override_for_host(cc_path, target, cc_cpu_override(), blood.drive_core.physical_host_target())
 }
 
-/// Probe `cc_path` once to build the `CcIdentity` folded into every object key.
-pub fn probe_cc(cc_path: str, purpose: blood.drive_core.EmitPurpose) -> CcIdentity needs { std.os.Libc } fails { EmitFault } {
-    probe_cc_cached(emit_toolchain_cache_dir(), cc_path, purpose)?
-}
-
 priv const DARWIN_XCRUN_MAX_BYTES: u64 = 65536u64
 
 /// One line from `xcrun --find`: strip at most one trailing LF or CRLF, preserve all other

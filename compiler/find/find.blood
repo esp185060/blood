@@ -112,11 +112,6 @@ pub fn Scope.with_catalog(
     Scope { defs, by_id, by_stem, static_owners, display_by_id, names }
 }
 
-/// Compile one pattern against `scope`'s name table.
-pub fn Scope.parse(scope: Scope, text: str) -> Pattern fails { PatFault } {
-    Pattern.parse_with(text, scope.names)?
-}
-
 @derive(std.Eq)
 priv struct CaptureVal { priv name: str, priv code: str }
 

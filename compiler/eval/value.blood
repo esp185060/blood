@@ -995,9 +995,6 @@ priv fn heap_own_billed(mut h: Heap, move c: Cell, billed: u64) -> Val {
 @inline
 priv fn heap_own_raw(mut h: Heap, move c: Cell) -> Val { heap_own_billed(mut h, move c, 0) }
 
-/// Unbilled pre-run materializer for tests.
-/// Copies `c` once because it is borrowed; use `heap_put_move` when transferring ownership.
-pub fn heap_put(mut h: Heap, c: Cell) -> Val { heap_own_raw(mut h, move c.clone()) }
 /// Unbilled materializer for an owned cell: moves `c` onto `h` with no copy.
 pub fn heap_put_move(mut h: Heap, move c: Cell) -> Val { heap_own_raw(mut h, move c) }
 
@@ -1075,9 +1072,6 @@ priv fn heap_alloc_empty_buf_billed(mut h: Heap, billed: u64) -> Val {
     let bank = heap_push_bank_raw(mut h, [], .Some(0), billed)
     heap_entry(mut h, .Prefix { bank, kind: .Fixed(0) }, 0)
 }
-
-/// Unbilled empty buffer allocator for pre-run setup and tests.
-pub fn heap_alloc_empty_buf(mut h: Heap) -> Val { heap_alloc_empty_buf_billed(mut h, 0) }
 
 /// Reserves `EMPTY_BUF_BYTES` (0 native allocs) before pushing a fresh empty buffer bank.
 priv fn heap_reserve_empty_buf(mut h: Heap, mut clk: EvalClock, f: EvalFrame) -> Val fails { Trap, Gap } {

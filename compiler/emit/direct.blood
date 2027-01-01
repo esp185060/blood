@@ -50,11 +50,6 @@ pub struct ShardPlan {
     shards: Vec<ShardSpec>
 }
 
-/// `closed`'s plan before its shards are cut: what a fresh link keeps.
-pub fn ShardPlan.of(closed: blood.query.ClosedBundle) -> ShardPlan {
-    ShardPlan { roots: closed.roots(), target: closed.target.clone(), nodes: closed.graph_nodes.clone(), shards: [] }
-}
-
 /// Inputs accompanying a `ShardPlan` for `emit_closed_shards` (zero `World`).
 pub struct DirectEmitInput {
     purpose: blood.drive_core.EmitPurpose

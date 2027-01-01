@@ -1,0 +1,45 @@
+/// Test helpers for compiler. Loaded only with the test batch.
+namespace compiler;
+
+priv fn decode_version_with_limit(raw: [u8], version: u8, limit: u64) -> BirWire fails { std.Malformed } {
+    if raw.len > limit { fail std.Malformed { at: 0 } }
+    let bytes = std.buf.filled<u8>(raw.len, 0)
+    bytes.copy_from_slice(0, raw, 0, raw.len)
+    let wire = read_envelope(bytes.slice_u8(0, raw.len), version)?
+    wire.module.bytes = bytes
+    wire
+}
+
+pub fn decode_version(raw: [u8], version: u8) -> BirWire fails { std.Malformed } {
+    decode_version_with_limit(raw, version, MAX_WIRE_BYTES)?
+}
+
+pub fn read_envelope(input_bytes: [u8], version: u8) -> BirWire fails { std.Malformed } { read_envelope_with_frames(input_bytes, version)?.wire }
+
+/// `op`'s wire tag: `BirOp`'s declaration index, matching the first varint `bind.Pack` writes.
+/// The order is the BIR wire, so a variant is appended at the end and never moved; a removal
+/// renumbers every later tag and must bump `WIRE_VERSION`. Delegates to the derived `std.EnumTag`,
+/// in declaration order matching `bind.Pack`.
+@inline
+pub fn bir_op_tag(op: BirOp) -> u32 {
+    std.EnumTag.tag(op).to_u32()
+}
+
+/// Rebuild `op` with every register, slot, type, and def ID mapped through `maps`.
+pub fn map_ids(op: BirOp, maps: BirIdMap) -> BirOp {
+    BirIds.map_ids(op, maps)
+}
+
+/// Empties the index in place while keeping its `slots` allocation: every occupied slot
+/// returns to the empty sentinel and the cursor and distinct count reset to zero, so a reused
+/// scratch index never reallocates on its next pool while the retained capacity suffices.
+pub fn TableIndex.clear(mut ix: TableIndex) {
+    if ix.is_empty() { return }
+    if ix.unique != 0 {
+        for s in 0..ix.slots.len() {
+            ix.slots.set(s, 0u64)
+        }
+    }
+    ix.indexed = 0
+    ix.unique = 0
+}

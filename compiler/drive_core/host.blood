@@ -186,28 +186,6 @@ priv extern service DriveEnvSys {
     fn putenv_s(name: str, value: str) -> i32 = "_putenv_s";
 }
 
-/// Sets environment variable `name` to `value` in the compiler driver process for child test and
-/// tool processes it spawns. Ignores invalid names or embedded NUL bytes.
-pub fn host_setenv(name: str, value: str) needs { std.os.Libc } {
-    if name.len() == 0 || name.contains("=") || name.contains("\0") || value.contains("\0") { return }
-    if std.os.target() is .Windows {
-        provide { DriveEnvSys } { let _ = DriveEnvSys.putenv_s(name, value) }
-    } else {
-        provide { DriveEnvSys } { let _ = (try DriveEnvSys.setenv(name, value, 1)).ok() }
-    }
-}
-
-/// Removes environment variable `name` from the compiler driver process (distinct from setting
-/// an empty string on POSIX). Ignores invalid names or embedded NUL bytes.
-pub fn host_unsetenv(name: str) needs { std.os.Libc } {
-    if name.len() == 0 || name.contains("=") || name.contains("\0") { return }
-    if std.os.target() is .Windows {
-        provide { DriveEnvSys } { let _ = DriveEnvSys.putenv_s(name, "") }
-    } else {
-        provide { DriveEnvSys } { let _ = (try DriveEnvSys.unsetenv(name)).ok() }
-    }
-}
-
 /// Replace the current process with `path` (passed `args`, with `path` as `argv[0]`) on POSIX,
 /// passing `env` via `execve(2)` without mutating the parent environment, or spawn inheriting
 /// stdin/stdout/stderr with `RawCommand.env` set and forward the exit code on Windows.
@@ -256,11 +234,6 @@ pub fn host_exec_replace(path: str, args: Vec<str>, env: std.sys.EnvMap) -> u8 n
             }
         }
     }
-}
-
-/// Sets `BLOOD_<suffix>` to `value` (`""` clears it).
-pub fn host_set_knob(suffix: str, value: str) needs { std.os.Libc } {
-    host_setenv(std.text.concat("BLOOD_", suffix), value)
 }
 
 priv const GIB_BYTES: u64 = 1073741824u64

@@ -531,13 +531,6 @@ pub fn fiber_act(mut fib: Fibers, act: FiberAct) -> bool {
     }
 }
 
-/// The running fiber's entry returned: its stack closure's `mut` captures go back to the frame that
-/// made it, and whoever joins it is ready.
-pub fn fiber_finish(m: compiler.BirModule, mut fib: Fibers, f: EvalFrame, mut h: Heap, mut clk: EvalClock) fails { Trap, Gap } {
-    let child = f.clone()
-    fiber_finish_in(m, mut fib, mut child, mut h, mut clk)?
-}
-
 priv fn fiber_finish_in(m: compiler.BirModule, mut fib: Fibers, mut f: EvalFrame, mut h: Heap, mut clk: EvalClock) fails { Trap, Gap } {
     let c = fib.cur.to_u64()
     if c >= fib.all.len() { fail Gap { what: "fiber index $c out of range" } }

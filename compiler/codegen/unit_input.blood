@@ -83,8 +83,6 @@ pub fn unit_sym_ok(raw: str) -> bool {
     true
 }
 
-pub fn unit_sym(raw: str) -> UnitSym fails { BodyGap } { unit_sym_owned(raw.clone())? }
-
 /// `unit_sym` for a freshly built symbol: validates and keeps `raw` without copying it.
 priv fn unit_sym_owned(move raw: str) -> UnitSym fails { BodyGap } {
     if !unit_sym_ok(raw) { fail BodyGap { reason: "invalid LLVM symbol: $raw" } }

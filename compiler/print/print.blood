@@ -53,14 +53,6 @@ priv fn record_span(mut o: Out, id: u64, lo: u32, hi: u32) {
     if id < o.spans.len() { o.spans[id] = blood.TextSpan { lo, hi } }
 }
 
-/// Print `d` with `p`'s names. A node the printer does not know yet fails Unsupported at that
-/// node (Site.Expr for an expression), never a guessed text.
-pub fn print(d: blood.Def, p: blood.Presentation) -> blood.Printed fails { blood.Unsupported } {
-    let spans = Vec.filled(d.exprs.len(), blood.TextSpan { lo: 0, hi: 0 })
-    let o = Out { text: "", indent: 0, spans, names: LocalNames { sealed: true } }
-    print_def(d, p, move o)?
-}
-
 /// Stored drafts retain inference markers; explicit unit annotations remain explicit, and an
 /// unsealed dot call prints `receiver.member(rest)` from its `Open.DotCall` entry.
 pub fn print_open(d: blood.Def, p: blood.Presentation, open: Vec<blood.Open>) -> blood.Printed fails { blood.Unsupported } {
