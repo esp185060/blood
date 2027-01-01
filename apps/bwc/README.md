@@ -14,6 +14,10 @@ difference.
 bwc [OPTION]... [FILE]...
 ```
 
+On POSIX, a closed stdout at startup produces exit status 1. Redirecting output
+to `/dev/null` still succeeds. Rebuild the compiler from this checkout before
+building `bwc` to include the runtime that distinguishes these two cases.
+
 ## Options
 
 | Flag | Description |

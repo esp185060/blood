@@ -525,6 +525,11 @@ pub fn main() -> u8 {
     provide { std.sys.SystemFs, std.sys.SystemEnv, std.sys.SystemStdio, std.sys.SystemProcess, std.os.Libc, std.tasks.Tasks = std.tasks.PoolTasks } {
         std.sys.Process.ignore_sigpipe()
         let raw_args: Vec<std.bytes.Bytes> = provide { std.os.Argv } { std.os.args_bytes() }
-        exec_raw_words_with(raw_args, .NativeFd)
+        let status = exec_raw_words_with(raw_args, .NativeFd)
+        if status == 0u8 && std.os.stdout_was_reserved() {
+            std.sys.Stdio.eprintln("bwc: write error: Bad file descriptor")
+            return 1u8
+        }
+        status
     }
 }

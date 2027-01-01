@@ -13,6 +13,10 @@
 /// `dir.blood`, `dirent.blood`, `paths.blood`, and `pin_pool.blood`.
 namespace std;
 
+/// True when this POSIX executable started with closed stdout and the runtime
+/// reserved fd 1. Does not report later changes to the descriptor.
+pub fn std.os.stdout_was_reserved() -> bool { std.rt.stdout_was_reserved() }
+
 /// Access and modification timestamps (`const struct timespec times[2]`) for [[std.os.futimens]]
 /// and [[std.os.utimensat]]. Set `nsec` to [[std.os.UTIME_NOW]] or [[std.os.UTIME_OMIT]] to stamp
 /// the current time or leave a slot unchanged.

@@ -1908,6 +1908,10 @@ int main(int argc, char **argv) {
     if (argc < 3) return 2;
     const char *path = argv[1];
     const char *closed = argv[2];
+    extern unsigned char __blood_rt_root[];
+    unsigned int reserved = 0;
+    memcpy(&reserved, __blood_rt_root + ${std.rt.ROOT_STDOUT_RESERVED}, sizeof(reserved));
+    if (reserved != (strchr(closed, '1') != NULL)) return 8;
     int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
     if (fd < 3) return 10 + (fd < 0 ? 9 : fd);
     if (write(fd, "record\\n", 7) != 7) return 20;
@@ -2133,7 +2137,8 @@ check_case() {
     tag="$$1"
     rm -f data out.txt err.txt
     case "$$tag" in
-        none) ./probe_bin data "" <in.txt >out.txt 2>err.txt ;;
+        none) ./probe_bin data "" <in.txt >/dev/null 2>err.txt
+              ./probe_bin data "" <in.txt >out.txt 2>err.txt ;;
         0) ./probe_bin data "0" 0<&- >out.txt 2>err.txt ;;
         1) ./probe_bin data "1" <in.txt 1>&- 2>err.txt ;;
         2) ./probe_bin data "2" <in.txt >out.txt 2>&- ;;
