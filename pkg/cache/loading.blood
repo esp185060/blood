@@ -343,7 +343,7 @@ priv fn loading_trap(ok: bool) requires ok {}
 /// bypasses `defer` and leaves the permit stranded.
 priv fn loading_sem_acquire(sem: std.sync.Shared<std.sync.Semaphore>) {
     std.sync.Shared.with<std.sync.Semaphore, ()>(sem, |s: std.sync.Semaphore| {
-        s.acquire(1u64)
+        s.acquire_uninterruptible(1u64)
     })
 }
 

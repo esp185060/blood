@@ -267,8 +267,40 @@ priv fn sem_wait_timed_native(s: Semaphore, n: u64, timeout_ns: u64, start: u64)
 /// on the BIR VM for cooperating callers. Raw acquisitions are not
 /// guarded across caller traps; use [[Semaphore.with_permit]] inside trap-recoverable `@export`
 /// boundaries.
+/// Raises [[std.tasks.Cancelled]] if cancellation interrupts a blocked acquisition.
+/// On failure no permit is held. An immediately available acquisition wins.
 @inline
-pub fn Semaphore.acquire(s: Semaphore, n: u64) {
+pub fn Semaphore.acquire(s: Semaphore, n: u64) fails { std.tasks.Cancelled } {
+    if s.try_acquire(n) { return }
+    sem_wait_cancellable(s, n)?
+}
+
+@cold
+priv fn sem_wait_cancellable(s: Semaphore, n: u64) fails { std.tasks.Cancelled } {
+    let addr = atomic_addr_of(s.seq);
+    let slice: Option<u64> = if std.rt.fibers_active() || std.perf.steps() != 0 {
+        .None
+    } else {
+        .Some(SEM_WRAP_SLICE_NS)
+    };
+    let _ = s.waiters.fetch_add(1u64, Ordering.SeqCst);
+    defer {
+        let _ = s.waiters.fetch_sub(1u64, Ordering.SeqCst);
+    }
+    loop {
+        let seq = s.seq.load(Ordering.Acquire);
+        fence(Ordering.SeqCst);
+        if s.try_acquire(n) { return }
+        if !std.rt.park_cancel(addr, seq, slice) {
+            sem_check_unpoisoned(s);
+            fail std.tasks.Cancelled {}
+        }
+    }
+}
+
+/// Waits for all requested permits even when the current task is cancelled.
+@inline
+pub fn Semaphore.acquire_uninterruptible(s: Semaphore, n: u64) {
     if s.try_acquire(n) { return }
     let _ = sem_acquire_slow(s, n, 0u64, 0u64);
 }

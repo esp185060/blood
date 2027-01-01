@@ -398,7 +398,7 @@ test "SingleFlight: keys that hash alike run side by side, and nothing has to cl
             let a = fork { flight_t_meet(sf, 1, at_work, gate) }
             let b = fork { flight_t_meet(sf, 2, at_work, gate) }
             let c = fork { flight_t_meet(sf, 3, at_work, gate) }
-            at_work.wait()
+            at_work.wait_uninterruptible()
             assert sf.in_flight() == 3
             assert sf.forget(FlightPlain.new(2)) && !sf.forget(FlightPlain.new(4)) && sf.in_flight() == 2
             gate.notify_all()

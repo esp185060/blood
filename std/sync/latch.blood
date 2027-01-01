@@ -5,8 +5,8 @@
 /// and [[WaitFlag]], so `Latch` is non-`Copy`, affine (compatible with `Shared.new` /
 /// `Shared.release`), and borrowable across `fork`.
 ///
-/// Wake words are one-shot (`0 -> 1`, plus at most one poison bump), so `Latch` cannot suffer
-/// 32-bit wake-counter ABA.
+/// Only the state word is one-shot. Cancellation also bumps the separate wake sequence.
+/// Native cancellable waits bound each park to recover from an exact 32-bit sequence wrap.
 /// On a native `@export` boundary, the `cur -> 0` transition links a [[MutexUnwindNode]] before
 /// committing `0` and unlinks it only after [[WaitFlag.notify_all]] finishes: if a trap (such as
 /// `StepCount.Shared` exhaustion) unwinds between publishing `0` and waking waiters,
@@ -109,9 +109,8 @@ pub fn Latch.count_down_by(l: Latch, n: u64) {
         if next == 0u64 {
             // Link before the `cur -> 0` CAS so no trap between publishing `0` and finishing
             // `done.notify_all()` can leave waiters stranded on an unset `WaitFlag`: the unwind
-            // bumps and wakes `done.state`, the word they park on, and `done.wake`, so a future
-            // cancellable `Latch` wait wakes too (it must call `latch_check_unpoisoned` before it
-            // parks again).
+            // bumps and wakes both `done.state` and the cancellable wait's `done.wake`.
+            // Both paths check poison before parking again.
             let tok: u64 = if node_a != 0u64 {
                 sync_unwind_link_waking2(node_a, pa, oa, da, wa, depth)
             } else {
@@ -147,9 +146,40 @@ priv fn latch_wait_slow(l: Latch) {
     }
 }
 
-/// Blocks until the latch count reaches `0`. Returns immediately if already `0`. Traps if poisoned.
+/// Waits for zero or raises [[std.tasks.Cancelled]] if the current scope cancels a
+/// blocked wait. A completed latch wins. Traps if poisoned.
 @inline
-pub fn Latch.wait(l: Latch) {
+pub fn Latch.wait(l: Latch) fails { std.tasks.Cancelled } {
+    if l.try_wait() { return }
+    latch_wait_cancellable(l)?
+}
+
+@cold
+priv fn latch_wait_cancellable(l: Latch) fails { std.tasks.Cancelled } {
+    // Cancellation bumps the park word. Never arm on the state word itself:
+    // flipping WAIT_FLAG_SET could release an unrelated waiter.
+    let addr: u64 = atomic_addr_of(l.done.wake);
+    // VM fibers advance cooperatively. Avoid synthetic timers on an unbounded VM wait.
+    let slice: Option<u64> = if std.rt.fibers_active() || std.perf.steps() != 0 {
+        .None
+    } else {
+        .Some(WAIT_FLAG_EXPORT_CANCEL_SLICE_NS)
+    };
+    loop {
+        let seq = wait_flag_wake_seq(l.done);
+        let st: u32 = l.done.state.load(Ordering.SeqCst);
+        latch_check_unpoisoned(l);
+        if (st & WAIT_FLAG_SET) != 0u32 { return }
+        if !std.rt.park_cancel(addr, seq, slice) {
+            if l.try_wait() { return }
+            fail std.tasks.Cancelled {}
+        }
+    }
+}
+
+/// Blocks until zero, including inside a cancelled task. Use for mandatory rendezvous.
+@inline
+pub fn Latch.wait_uninterruptible(l: Latch) {
     if l.try_wait() { return }
     latch_wait_slow(l)
 }
@@ -195,5 +225,5 @@ pub fn Latch.wait_timeout(l: Latch, timeout: std.time.Duration) -> bool {
 @inline
 pub fn Latch.arrive_and_wait(l: Latch) {
     l.count_down();
-    l.wait();
+    l.wait_uninterruptible();
 }

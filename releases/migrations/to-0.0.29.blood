@@ -145,6 +145,10 @@
 //   `-Version` now requires canonical `X.Y.Z` (optional single leading `v`),
 //   explicit URL overrides no longer send an `Authorization` header, and
 //   `-PurgeCache` is scoped to `%LOCALAPPDATA%\blood\cache`.
+// - `std.sync.Latch.wait` and `std.sync.Semaphore.acquire` now raise
+//   `std.tasks.Cancelled` when a blocked caller is cancelled. Propagate with `?`
+//   or catch the error before using the protected resource. For mandatory
+//   rendezvous use `wait_uninterruptible` or `acquire_uninterruptible`.
 // - `std.tasks`: bare `fork` and `scope_token` (and nested-scope parent token
 //   calls) inside a `scope` now resolve against the `Tasks` provider that
 //   opened that `scope` rather than an inner `provide` override.

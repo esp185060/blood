@@ -340,7 +340,7 @@ test "a busy permit preserves the extra slot and overflow requests another drain
         let lock = std.sync.Semaphore.new(1)
         let clearing = std.sync.Atomic.new<u64>(0)
         for i in 0..MAX_PENDING_LINES { assert enqueue(m, "$i") }
-        lock.acquire(1)
+        lock.acquire_uninterruptible(1)
         assert enqueue(m, "$MAX_PENDING_LINES")
         file_drain(m, lock, clearing)
         assert pending(m) == MAX_PENDING_LINES + 1
@@ -392,7 +392,7 @@ test "a pending clear defers draining and a closed sink ignores clear" {
         file_drain(m, lock, clearing)
         expect_events(contents()?, ["queued"])?
         m.with() { mut st => st.closed = true }
-        lock.acquire(1)
+        lock.acquire_uninterruptible(1)
         file_clear_run(m, lock, clearing)?
         assert lock.available_permits() == 0
         lock.release(1)
@@ -491,7 +491,7 @@ priv layer BlockWrite(entered: std.sync.Latch, resume: std.sync.Latch):
     std.sys.Fs needs { std.sys.Fs } {
     fn write_all(fd: std.os.Fd, bytes: [u8]) fails { std.sys.IoError } {
         entered.count_down()
-        resume.wait()
+        resume.wait_uninterruptible()
         std.sys.Fs.write_all(fd, bytes)?
     }
     ..
@@ -565,7 +565,7 @@ test "closing under two waiting clears drops the pending line only once" {
         defer file_close(move m)
         let lock = std.sync.Semaphore.new(1)
         let clearing = std.sync.Atomic.new<u64>(0)
-        lock.acquire(1)
+        lock.acquire_uninterruptible(1)
         scope {
             let a = fork { (try file_clear_run(m, lock, clearing)) is .Ok }
             let b = fork { (try file_clear_run(m, lock, clearing)) is .Ok }

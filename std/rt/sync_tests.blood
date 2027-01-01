@@ -13980,7 +13980,7 @@ priv fn held_deterministic_holder_body(
 ) needs { std.tasks.Tasks } {
     match kind {
         .Semaphore => {
-            s.acquire(1)
+            try { s.acquire(1)? } catch { std.tasks.Cancelled {} => { assert false } }
             let add = held_deterministic_run_inner(kind, hs, peer_in_par, release_peer)
             let _ = seen.fetch_add(add, .AcqRel)
             s.release(1)
@@ -14000,7 +14000,7 @@ priv fn held_deterministic_contender_body(
 ) {
     match kind {
         .Semaphore => {
-            s.acquire(1)
+            try { s.acquire(1)? } catch { std.tasks.Cancelled {} => { assert false } }
             let _ = seen.fetch_add(100, .AcqRel)
             s.release(1)
         },
@@ -14145,7 +14145,7 @@ priv fn held_stress_one(
 ) needs { std.tasks.Tasks } {
     match kind {
         .Semaphore => {
-            s.acquire(1)
+            try { s.acquire(1)? } catch { std.tasks.Cancelled {} => { assert false } }
             let _ = seen.fetch_add(held_stress_total(xs), .AcqRel)
             s.release(1)
         },
