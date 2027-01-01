@@ -1638,6 +1638,11 @@ test "CLI rejects invalid line-length, missing arguments, unknown flags, and inv
         assert c2 == 2
         assert o2 == ""
         assert e2.contains("invalid line-length argument")
+        assert e1.contains("invalid UTF-8") && e2.contains("invalid UTF-8")
+        let (cl, ol, el) = exec_raw_in_fs([raw_arg_tail("--bad", b"\xff")], "")?
+        assert cl == 2 && ol == "" && el.contains("invalid UTF-8")
+        let (cs, os, es) = exec_raw_in_fs([raw_arg_tail("-", b"\xff")], "")?
+        assert cs == 2 && os == "" && es.contains("invalid UTF-8")
 
         let (cf, _, ef) = exec_raw_in_fs([str_bytes("-f"), raw_arg_tail("bad", b"\xfe")], "")?
         assert cf == 2

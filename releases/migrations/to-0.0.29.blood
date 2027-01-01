@@ -118,6 +118,8 @@
 // - `http.DetachedConn.close` is now a no-op for connections detached from a
 //   custom `Transport`; call `into_raw` to reclaim and close the transport's
 //   handle.
+// - bsed and bterm: malformed UTF-8 options are diagnosed without replacing
+//   invalid bytes in the message. bterm rejects malformed arguments before startup.
 // - `bterm`: `clipboard_write` now defaults to `"ask"` (instead of `"allow"`),
 //   so single-pane `--ws` and non-demo `--screenshot` runs reject program
 //   clipboard writes unless `clipboard_write = "allow"` is configured. In

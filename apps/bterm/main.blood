@@ -6836,8 +6836,12 @@ pub fn main() -> u8 {
             provide { std.Log.Null } {
                 provide { log.Stderr(log.Stderr.Config { format: .Text, min_level: .Warn }) } {
                     std.sys.Process.ignore_sigpipe()
-                    let words: Vec<str> = std.os.args()
-                    let parsed: DmArgs = dm_parse_args(words)
+                    let parsed: DmArgs = try { dm_parse_raw_args(std.os.args_bytes())? } catch {
+                        std.Malformed { .. } => {
+                            bt_write_fatal_stderr("bterm: argument is not valid UTF-8\n")
+                            return 2u8
+                        },
+                    }
                     if (parsed.error is .None) && (parsed.show_help || parsed.show_version || (parsed.screenshot is .Some(_))) {
                         bt_win_attach_parent_console(.All)
                     }
