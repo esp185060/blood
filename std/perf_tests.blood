@@ -739,8 +739,10 @@ test "ru_timeval_ns masks macOS 32-bit suseconds_t, clamps negatives, and satura
 }
 
 test "host_loadavg_1m returns a non-negative finite load average on POSIX" {
-    if std.os.target_os() == 0u8 || std.os.target_os() == 1u8 {
-        let got: Option<f64> = provide { std.os.Libc } { std.perf.host_loadavg_1m() };
+    let got: Option<f64> = provide { std.os.Libc } { std.perf.host_loadavg_1m() };
+    let posix = std.os.target_os() == 0u8 || std.os.target_os() == 1u8
+    assert (got is .Some) == posix
+    if posix {
         match got {
             Option.Some(value) => assert value >= 0.0 && value < 1.0 / 0.0,
             Option.None => assert false,

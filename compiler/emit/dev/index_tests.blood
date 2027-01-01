@@ -122,6 +122,9 @@ test "dev_image_backend fails closed on file and symlinked objs_dir" {
         } else {
             .None
         }
+        // An empty object directory is invalid even before selecting a platform backend.
+        let missing = ConductBuildOptions { target: "x86_64-unknown-linux-gnu", objs_dir: "", dev_backend: .Some(.X64) }
+        assert dev_image_backend(.Dev, missing.target, missing, false)? is .None
         let .Some((backend, target)) = chosen else { return }
         let root = blood.drive_core.scratch_work_dir("blood-dev-backend-dir")?
         defer { std.os.remove_all(root) ?? () }
