@@ -347,6 +347,8 @@ test "live loopback UDP Client and Server handle multiplexed requests and 1 MiB 
         let tr = quic.TransportConfig {}
         let h3_cfg = Config {}
         let port_ready = std.sync.Atomic.new(0u64)
+        let bound = std.sync.WaitFlag.new()
+        defer bound.close()
         let done = std.sync.Atomic.new(0u64)
 
         scope {
@@ -355,11 +357,13 @@ test "live loopback UDP Client and Server handle multiplexed requests and 1 MiB 
                 match move bind_res {
                     .Err(_) => {
                         port_ready.store(std.u64.MAX, .Release)
+                        bound.notify_all()
                         0u64
                     }
                     .Ok(s) => {
                         defer s.close()
                         port_ready.store(s.local_addr().port().to_u64(), .Release)
+                        bound.notify_all()
                         let handled: u64 = 0u64
                         let paths: Map<u64, str> = Map.new()
                         let bodies: Map<u64, std.bytes.Bytes> = Map.new()
@@ -419,11 +423,9 @@ test "live loopback UDP Client and Server handle multiplexed requests and 1 MiB 
             }
 
             errdefer { done.store(1u64, .Release); let _ = srv_task.join_ok() }
-            let srv_port: u64 = 0u64
-            while srv_port == 0u64 {
-                srv_port = port_ready.load(.Acquire)
-                if srv_port == 0u64 { std.sys.Clock.sleep(std.time.millis(1)) }
-            }
+            assert bound.wait_timeout(10_000_000_000u64)
+            let srv_port = port_ready.load(.Acquire)
+            assert srv_port != 0u64
             assert srv_port != std.u64.MAX
             let addr = std.sys.SocketAddr.localhost(srv_port.to_u16())
             let cli = Client.connect(addr, test_qclient_cfg(tr.clone()), h3_cfg)?
@@ -481,6 +483,8 @@ test "live loopback UDP IPv6 Client and Server verify IPv6 SAN, dynamic QPACK, a
             transport: tr.clone(),
         }
         let port_ready = std.sync.Atomic.new(0u64)
+        let bound = std.sync.WaitFlag.new()
+        defer bound.close()
         let done = std.sync.Atomic.new(0u64)
 
         scope {
@@ -489,11 +493,13 @@ test "live loopback UDP IPv6 Client and Server verify IPv6 SAN, dynamic QPACK, a
                 match move bind_res {
                     .Err(_) => {
                         port_ready.store(std.u64.MAX, .Release)
+                        bound.notify_all()
                         (0u64, 0u64)
                     }
                     .Ok(s) => {
                         defer s.close()
                         port_ready.store(s.local_addr().port().to_u64(), .Release)
+                        bound.notify_all()
                         let handled: u64 = 0u64
                         let resets: u64 = 0u64
                         let deadline = std.sys.Clock.now() + 10_000_000_000u64
@@ -524,11 +530,9 @@ test "live loopback UDP IPv6 Client and Server verify IPv6 SAN, dynamic QPACK, a
             }
 
             errdefer { done.store(1u64, .Release); let _ = srv_task.join_ok() }
-            let srv_port: u64 = 0u64
-            while srv_port == 0u64 {
-                srv_port = port_ready.load(.Acquire)
-                if srv_port == 0u64 { std.sys.Clock.sleep(std.time.millis(1)) }
-            }
+            assert bound.wait_timeout(10_000_000_000u64)
+            let srv_port = port_ready.load(.Acquire)
+            assert srv_port != 0u64
             assert srv_port != std.u64.MAX
             let addr = std.sys.SocketAddr.localhost_v6(srv_port.to_u16())
             let alias_cfg = cli_qcfg.clone()

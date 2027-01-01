@@ -985,7 +985,7 @@ test "Disabled fails closed on every Tls operation" {
             false
         } catch {
             Error.Disabled => true
-            _ => false
+            other => fail other
         }
         assert s_disabled
 

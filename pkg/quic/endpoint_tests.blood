@@ -7,6 +7,8 @@ test "live loopback UDP IPv4 Client and Server exchange multiplexed bidi/uni str
         let cli_cfg = test_client_cfg(tr.clone(), ["h3"])
 
         let port_ready = std.sync.Atomic.new(0u64)
+        let bound = std.sync.WaitFlag.new()
+        defer bound.close()
         let done = std.sync.Atomic.new(0u64)
 
         scope {
@@ -15,11 +17,13 @@ test "live loopback UDP IPv4 Client and Server exchange multiplexed bidi/uni str
                 match move bind_res {
                     .Err(_) => {
                         port_ready.store(std.u64.MAX, .Release)
+                        bound.notify_all()
                         (0u64, 0u64)
                     }
                     .Ok(s) => {
                         defer s.close()
                         port_ready.store(s.local_addr().port().to_u64(), .Release)
+                        bound.notify_all()
                         let echoed: u64 = 0
                         let dgrams_echoed: u64 = 0
                         let stream_bufs: Map<u64, std.bytes.Bytes> = Map.new()
@@ -64,11 +68,9 @@ test "live loopback UDP IPv4 Client and Server exchange multiplexed bidi/uni str
             }
 
             errdefer { done.store(1u64, .Release); let _ = srv_task.join_ok() }
-            let srv_port: u64 = 0
-            while srv_port == 0 {
-                srv_port = port_ready.load(.Acquire)
-                if srv_port == 0 { std.sys.Clock.sleep(std.time.millis(1)) }
-            }
+            assert bound.wait_timeout(10_000_000_000u64)
+            let srv_port = port_ready.load(.Acquire)
+            assert srv_port != 0u64
             assert srv_port != std.u64.MAX
             let srv_addr = std.sys.SocketAddr.localhost(srv_port.to_u16())
             let cli = Client.connect(srv_addr, cli_cfg)?
@@ -136,14 +138,17 @@ test "live Client.connect validates numeric reference names before native verifi
         let cfg = test_client_cfg(tr.clone(), ["h3"])
         cfg.ca_pem = .Some(bytes_from_str(TEST_REFERENCE_CERT_PEM))
         let port_ready = std.sync.Atomic.new(0u64)
+        let bound = std.sync.WaitFlag.new()
+        defer bound.close()
         let done = std.sync.Atomic.new(0u64)
         scope {
             let srv_task = fork {
                 match move (try Server.bind(std.sys.SocketAddr.localhost(0), srv_cfg)) {
-                    .Err(_) => { port_ready.store(std.u64.MAX, .Release); () }
+                    .Err(_) => { port_ready.store(std.u64.MAX, .Release); bound.notify_all() }
                     .Ok(s) => {
                         defer s.close()
                         port_ready.store(s.local_addr().port().to_u64(), .Release)
+                        bound.notify_all()
                         let deadline = std.sys.Clock.now() + 10_000_000_000
                         while done.load(.Acquire) == 0 && std.sys.Clock.now() < deadline {
                             let _ = try s.drive_once(5)
@@ -153,11 +158,9 @@ test "live Client.connect validates numeric reference names before native verifi
                 }
             }
             errdefer { done.store(1, .Release); let _ = srv_task.join_ok() }
-            let port: u64 = 0
-            while port == 0 {
-                port = port_ready.load(.Acquire)
-                if port == 0 { std.sys.Clock.sleep(std.time.millis(1)) }
-            }
+            assert bound.wait_timeout(10_000_000_000u64)
+            let port = port_ready.load(.Acquire)
+            assert port != 0u64
             assert port != std.u64.MAX
             let addr = std.sys.SocketAddr.localhost(port.to_u16())
             for verify in [VerifyMode.VerifyPeer, VerifyMode.InsecureSkipVerify] {
@@ -227,8 +230,8 @@ test "live loopback Server responds with RFC 9000 Version Negotiation to unknown
                 got_len = info.len
                 break
             }
+            // drive_once already waits for network readiness.
             let _ = try srv.drive_once(10)
-            std.sys.Clock.sleep(std.time.millis(1))
         }
         assert got_len > 0
         let hdr = parse_packet_header(reply.view_of()[0..got_len], 8)?
@@ -247,6 +250,8 @@ test "live loopback UDP IPv6 Client and Server verify IPv6 SAN and exchange stre
         }
 
         let port_ready = std.sync.Atomic.new(0u64)
+        let bound = std.sync.WaitFlag.new()
+        defer bound.close()
         let done = std.sync.Atomic.new(0u64)
 
         scope {
@@ -255,11 +260,13 @@ test "live loopback UDP IPv6 Client and Server verify IPv6 SAN and exchange stre
                 match move bind_res {
                     .Err(_) => {
                         port_ready.store(std.u64.MAX, .Release)
+                        bound.notify_all()
                         0u64
                     }
                     .Ok(s) => {
                         defer s.close()
                         port_ready.store(s.local_addr().port().to_u64(), .Release)
+                        bound.notify_all()
                         let echoed: u64 = 0
                         let stream_bufs: Map<u64, std.bytes.Bytes> = Map.new()
                         let deadline = std.sys.Clock.now() + 10_000_000_000u64
@@ -290,11 +297,9 @@ test "live loopback UDP IPv6 Client and Server verify IPv6 SAN and exchange stre
             }
             errdefer { done.store(1u64, .Release); let _ = srv_task.join_ok() }
 
-            let srv_port: u64 = 0
-            while srv_port == 0 {
-                srv_port = port_ready.load(.Acquire)
-                if srv_port == 0 { std.sys.Clock.sleep(std.time.millis(1)) }
-            }
+            assert bound.wait_timeout(10_000_000_000u64)
+            let srv_port = port_ready.load(.Acquire)
+            assert srv_port != 0u64
             assert srv_port != std.u64.MAX
             let cli = Client.connect(std.sys.SocketAddr.localhost_v6(srv_port.to_u16()), cli_cfg)?
             errdefer cli.destroy()
@@ -315,6 +320,8 @@ test "single live Server demultiplexes multiple concurrent Clients on one UDP so
     provide { Native, std.sys.Net.Live, std.sys.Clock.Live, std.sys.Poll.Live, std.tasks.Tasks = std.tasks.PoolTasks } {
         let tr = TransportConfig {}
         let port_ready = std.sync.Atomic.new(0u64)
+        let bound = std.sync.WaitFlag.new()
+        defer bound.close()
         let done = std.sync.Atomic.new(0u64)
 
         scope {
@@ -323,11 +330,13 @@ test "single live Server demultiplexes multiple concurrent Clients on one UDP so
                 match move bind_res {
                     .Err(_) => {
                         port_ready.store(std.u64.MAX, .Release)
+                        bound.notify_all()
                         0u64
                     }
                     .Ok(s) => {
                         defer s.close()
                         port_ready.store(s.local_addr().port().to_u64(), .Release)
+                        bound.notify_all()
                         let connected: u64 = 0
                         let stream_bufs: Map<u64, std.bytes.Bytes> = Map.new()
                         let deadline = std.sys.Clock.now() + 10_000_000_000u64
@@ -361,11 +370,9 @@ test "single live Server demultiplexes multiple concurrent Clients on one UDP so
             }
             errdefer { done.store(1u64, .Release); let _ = srv_task.join_ok() }
 
-            let srv_port: u64 = 0
-            while srv_port == 0 {
-                srv_port = port_ready.load(.Acquire)
-                if srv_port == 0 { std.sys.Clock.sleep(std.time.millis(1)) }
-            }
+            assert bound.wait_timeout(10_000_000_000u64)
+            let srv_port = port_ready.load(.Acquire)
+            assert srv_port != 0u64
             assert srv_port != std.u64.MAX
             let addr = std.sys.SocketAddr.localhost(srv_port.to_u16())
 
@@ -397,6 +404,8 @@ test "live Server emits PeerClosed for every disconnecting client across multi-w
     provide { Native, std.sys.Net.Live, std.sys.Clock.Live, std.sys.Poll.Live, std.tasks.Tasks = std.tasks.PoolTasks } {
         let tr = TransportConfig {}
         let port_ready = std.sync.Atomic.new(0u64)
+        let bound = std.sync.WaitFlag.new()
+        defer bound.close()
         let done = std.sync.Atomic.new(0u64)
 
         scope {
@@ -405,11 +414,13 @@ test "live Server emits PeerClosed for every disconnecting client across multi-w
                 match move bind_res {
                     .Err(_) => {
                         port_ready.store(std.u64.MAX, .Release)
+                        bound.notify_all()
                         (0u64, 0u64)
                     }
                     .Ok(s) => {
                         defer s.close()
                         port_ready.store(s.local_addr().port().to_u64(), .Release)
+                        bound.notify_all()
                         let connected: u64 = 0
                         let closed: u64 = 0
                         let stream_bufs: Map<u64, std.bytes.Bytes> = Map.new()
@@ -445,11 +456,9 @@ test "live Server emits PeerClosed for every disconnecting client across multi-w
             }
             errdefer { done.store(1u64, .Release); let _ = srv_task.join_ok() }
 
-            let srv_port: u64 = 0
-            while srv_port == 0 {
-                srv_port = port_ready.load(.Acquire)
-                if srv_port == 0 { std.sys.Clock.sleep(std.time.millis(1)) }
-            }
+            assert bound.wait_timeout(10_000_000_000u64)
+            let srv_port = port_ready.load(.Acquire)
+            assert srv_port != 0u64
             assert srv_port != std.u64.MAX
             let addr = std.sys.SocketAddr.localhost(srv_port.to_u16())
 
@@ -538,6 +547,8 @@ test "live Server ignores spoofed short-header packets and preserves peer remote
     provide { Native, std.sys.Net.Live, std.sys.Clock.Live, std.sys.Poll.Live, std.tasks.Tasks = std.tasks.PoolTasks } {
         let tr = TransportConfig {}
         let port_ready = std.sync.Atomic.new(0u64)
+        let bound = std.sync.WaitFlag.new()
+        defer bound.close()
         let spoof_done = std.sync.Atomic.new(0u64)
         let done = std.sync.Atomic.new(0u64)
 
@@ -547,6 +558,7 @@ test "live Server ignores spoofed short-header packets and preserves peer remote
                 match move bind_res {
                     .Err(_) => {
                         port_ready.store(std.u64.MAX, .Release)
+                        bound.notify_all()
                         false
                     }
                     .Ok(s) => {
@@ -555,6 +567,7 @@ test "live Server ignores spoofed short-header packets and preserves peer remote
                         match move attacker_res {
                             .Err(_) => {
                                 port_ready.store(std.u64.MAX, .Release)
+                                bound.notify_all()
                                 false
                             }
                             .Ok(attacker) => {
@@ -566,6 +579,7 @@ test "live Server ignores spoofed short-header packets and preserves peer remote
                                 }
                                 let atk_addr = std.sys.SocketAddr.localhost(atk_port)
                                 port_ready.store(s.local_addr().port().to_u64(), .Release)
+                                bound.notify_all()
 
                                 let tested_spoof = false
                                 let spoof_ok = false
@@ -618,11 +632,9 @@ test "live Server ignores spoofed short-header packets and preserves peer remote
             }
             errdefer { done.store(1u64, .Release); let _ = srv_task.join_ok() }
 
-            let srv_port: u64 = 0
-            while srv_port == 0 {
-                srv_port = port_ready.load(.Acquire)
-                if srv_port == 0 { std.sys.Clock.sleep(std.time.millis(1)) }
-            }
+            assert bound.wait_timeout(10_000_000_000u64)
+            let srv_port = port_ready.load(.Acquire)
+            assert srv_port != 0u64
             assert srv_port != std.u64.MAX
             let cli = Client.connect(std.sys.SocketAddr.localhost(srv_port.to_u16()), test_client_cfg(tr.clone(), ["h3"]))?
             errdefer cli.destroy()
@@ -650,7 +662,11 @@ test "live Server enforces max_connections cap and accepts a new client after on
     provide { Native, std.sys.Net.Live, std.sys.Clock.Live, std.sys.Poll.Live, std.tasks.Tasks = std.tasks.PoolTasks } {
         let tr = TransportConfig {}
         let port_ready = std.sync.Atomic.new(0u64)
+        let bound = std.sync.WaitFlag.new()
+        defer bound.close()
         let closed_count = std.sync.Atomic.new(0u64)
+        let closed = std.sync.WaitFlag.new()
+        defer closed.close()
         let done = std.sync.Atomic.new(0u64)
 
         scope {
@@ -665,11 +681,13 @@ test "live Server enforces max_connections cap and accepts a new client after on
                 match move (try Server.bind(std.sys.SocketAddr.localhost(0u16), cfg)) {
                     .Err(_) => {
                         port_ready.store(std.u64.MAX, .Release)
+                        bound.notify_all()
                         false
                     }
                     .Ok(s) => {
                         defer s.close()
                         port_ready.store(s.local_addr().port().to_u64(), .Release)
+                        bound.notify_all()
                         let peak_ok = true
                         let deadline = std.sys.Clock.now() + 10_000_000_000u64
                         while done.load(.Acquire) == 0u64 && std.sys.Clock.now() < deadline {
@@ -677,7 +695,7 @@ test "live Server enforces max_connections cap and accepts a new client after on
                             if s.peers.len() > 1u64 { peak_ok = false }
                             while s.next_event() is .Some(ev) {
                                 match ev {
-                                    .PeerClosed { .. } => { let _ = closed_count.fetch_add(1u64, .Release) }
+                                    .PeerClosed { .. } => { let _ = closed_count.fetch_add(1u64, .Release); closed.notify_all() }
                                     .StreamReadable { conn_id, stream_id, .. } => {
                                         let buf = std.bytes.Bytes.new()
                                         if (try s.stream_read(conn_id, stream_id, mut buf, 1024)) is .Ok(r) && r.fin {
@@ -695,11 +713,9 @@ test "live Server enforces max_connections cap and accepts a new client after on
             }
             errdefer { done.store(1u64, .Release); let _ = srv_task.join_ok() }
 
-            let srv_port: u64 = 0
-            while srv_port == 0 {
-                srv_port = port_ready.load(.Acquire)
-                if srv_port == 0 { std.sys.Clock.sleep(std.time.millis(1)) }
-            }
+            assert bound.wait_timeout(10_000_000_000u64)
+            let srv_port = port_ready.load(.Acquire)
+            assert srv_port != 0u64
             assert srv_port != std.u64.MAX
             let addr = std.sys.SocketAddr.localhost(srv_port.to_u16())
 
@@ -721,10 +737,7 @@ test "live Server enforces max_connections cap and accepts a new client after on
                 c1.close(ERR_NO_ERROR, "bye-1")
             }
 
-            let close_dl = std.sys.Clock.now() + 5_000_000_000u64
-            while closed_count.load(.Acquire) == 0u64 && std.sys.Clock.now() < close_dl {
-                std.sys.Clock.sleep(std.time.millis(1))
-            }
+            assert closed.wait_timeout(5_000_000_000u64)
             assert closed_count.load(.Acquire) == 1u64
 
             let c3 = Client.connect(addr, test_client_cfg(tr.clone(), ["h3"]))?
